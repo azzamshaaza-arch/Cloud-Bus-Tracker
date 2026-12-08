@@ -1,0 +1,1 @@
+fetch(window.API_URL + "/api/health").then((r) => r.json()).then((d) => { document.getElementById("status").textContent = d.status + " (" + d.runtime + ")"; }).catch(() => { document.getElementById("status").textContent = "API unreachable"; });
