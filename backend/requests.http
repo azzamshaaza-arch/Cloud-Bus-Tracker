@@ -1,0 +1,128 @@
+@baseUrl = http://localhost:3000
+@email = student@example.test
+@password = REPLACE_LOCALLY
+@token = REPLACE_LOCALLY
+@routeId = REPLACE_LOCALLY
+@stopId = REPLACE_LOCALLY
+
+### Register student (expected 201)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Test Student",
+  "email": "{{email}}",
+  "password": "{{password}}",
+  "role": "admin"
+}
+
+### Login (expected 200)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Current user (expected 200)
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+
+### List routes (expected 200)
+GET {{baseUrl}}/api/routes?q=
+
+
+### Create route (expected 201)
+POST {{baseUrl}}/api/routes
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Campus Loop",
+  "description": "Main campus shuttle"
+}
+
+### Route detail (expected 200)
+GET {{baseUrl}}/api/routes/{{routeId}}
+
+
+### Edit route (expected 200)
+PATCH {{baseUrl}}/api/routes/{{routeId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "description": "Updated description"
+}
+
+### Create stop (expected 201)
+POST {{baseUrl}}/api/stops
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Main Gate",
+  "lat": 30.0444,
+  "lng": 31.2357
+}
+
+### Search stops (expected 200)
+GET {{baseUrl}}/api/stops?q=gate
+
+
+### Edit stop (expected 200)
+PATCH {{baseUrl}}/api/stops/{{stopId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Campus Main Gate"
+}
+
+### Set ordered stops (expected 200)
+PUT {{baseUrl}}/api/routes/{{routeId}}/stops
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "stops": [
+    {
+      "stopId": "{{stopId}}",
+      "order": 1
+    }
+  ]
+}
+
+### Invalid latitude (expected 400)
+POST {{baseUrl}}/api/stops
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Invalid Stop",
+  "lat": 500,
+  "lng": 31
+}
+
+### Deactivate stop (expected 204)
+DELETE {{baseUrl}}/api/stops/{{stopId}}
+Authorization: Bearer {{token}}
+
+
+### Deactivate route (expected 204)
+DELETE {{baseUrl}}/api/routes/{{routeId}}
+Authorization: Bearer {{token}}
+
+
+### Logout (expected 204)
+POST {{baseUrl}}/api/auth/logout
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{}
+
+### Logged out identity (expected 401)
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}

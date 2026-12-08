@@ -2,18 +2,31 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "test": "node --test test/*.test.js",
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "zip": "node scripts/package.js",
+    "setup:shehab": "node scripts/setup-shehab.js",
+    "seed:admin": "node scripts/seed-admin.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1186.0",
+    "@aws-sdk/client-secrets-manager": "^3.1186.0",
+    "@aws-sdk/lib-dynamodb": "^3.1186.0",
     "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "serverless-http": "^4.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "leaflet": "^1.9.4",
+    "supertest": "^7.3.2"
   }
 }

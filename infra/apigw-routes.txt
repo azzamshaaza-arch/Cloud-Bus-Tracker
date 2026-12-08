@@ -1,0 +1,15 @@
+GET /api/health
+POST /api/auth/register
+POST /api/auth/login
+POST /api/auth/logout
+GET /api/auth/me
+GET /api/routes
+GET /api/routes/{id}
+POST /api/routes
+PATCH /api/routes/{id}
+DELETE /api/routes/{id}
+PUT /api/routes/{id}/stops
+GET /api/stops
+POST /api/stops
+PATCH /api/stops/{id}
+DELETE /api/stops/{id}

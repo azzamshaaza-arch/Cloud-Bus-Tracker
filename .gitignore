@@ -1,5 +1,9 @@
-﻿node_modules/
+node_modules/
 .env
+.env.*
+!.env.example
 lambda.zip
 backups/
 out.json
+.DS_Store
+tests/results/
