@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' http://localhost:3000 http://localhost:4566 http://*.execute-api.localhost.floci.io:4566; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer"><title>Timetables · Campus Bus Tracker</title>
+<link rel="stylesheet" href="css/style.css"></head>
+<body><nav aria-label="Main navigation"></nav><main><h1>Timetables</h1><p class="muted">See when buses run on a day, or the next buses from your stop.</p>
+<p id="message" role="status" aria-live="polite"></p>
+<div class="grid-2">
+<div>
+<form id="tt-form" class="card row" novalidate><label>Route<select id="tt-route" required><option value="">Loading routes…</option></select></label>
+<label>Date<input id="tt-date" type="date" required></label><button>Show timetable</button></form>
+<div id="tt-result"></div>
+</div>
+<section aria-labelledby="next-title"><h2 id="next-title">Next departures</h2>
+<label>From stop<select id="next-stop"><option value="">Loading stops…</option></select></label>
+<p id="next-status" class="muted"></p><ul id="next-list" class="next-list" aria-live="polite"></ul></section>
+</div>
+</main>
+<script src="config.js" defer></script>
+<script src="js/config.js" defer></script>
+<script src="js/api.js" defer></script>
+<script src="js/nav.js" defer></script>
+<script src="js/timetables.js" defer></script>
+</body></html>
