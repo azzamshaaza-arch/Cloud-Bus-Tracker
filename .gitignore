@@ -2,3 +2,4 @@
 .env
 lambda.zip
 backups/
+out.json
