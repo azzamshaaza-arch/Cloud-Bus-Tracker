@@ -1,19 +1,41 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' http://localhost:3000 http://localhost:4566 http://*.execute-api.localhost.floci.io:4566; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="referrer" content="no-referrer"><title>Manage routes and stops · Campus Bus Tracker</title>
+<meta name="referrer" content="no-referrer"><title>Admin · Campus Bus Tracker</title>
 <link rel="stylesheet" href="css/style.css"></head>
-<body><nav aria-label="Main navigation"></nav><main><h1>Manage routes and stops</h1><p id="message" role="status" aria-live="polite">Checking access…</p>
-<div id="admin-content" hidden><div class="tabs"><button type="button" data-tab="routes-panel">Routes</button><button type="button" data-tab="stops-panel">Stops</button></div>
+<body><nav aria-label="Main navigation"></nav><main><h1>Admin</h1><p id="message" role="status" aria-live="polite">Checking access…</p>
+<div id="admin-content" hidden><div class="tabs"><button type="button" data-tab="routes-panel">Routes</button><button type="button" data-tab="stops-panel">Stops</button><button type="button" data-tab="timetables-panel">Timetables</button><button type="button" data-tab="departures-panel">Departures</button><button type="button" data-tab="announcements-panel">Announcements</button></div>
 <section id="routes-panel"><h2>Routes</h2><label>Edit an active route<select id="route-select"><option value="">New route</option></select></label>
 <form id="route-form"><label>Name<input name="name" minlength="3" maxlength="80" required></label><label>Description<textarea name="description" maxlength="500"></textarea></label><div class="actions"><button>Save route</button><button type="button" id="deactivate-route" class="danger">Deactivate route</button></div></form>
 <h3>Ordered stops</h3><p>Save a route first, then choose 1–30 active stops. Use the arrow buttons to reorder them.</p><div id="ordered-stops"></div><div class="actions"><button type="button" id="add-stop" class="secondary">Add stop</button><button type="button" id="save-order">Save stop order</button></div></section>
 <section id="stops-panel" hidden><h2>Stops</h2><label>Edit an active stop<select id="stop-select"><option value="">New stop</option></select></label>
-<form id="stop-form"><label>Name<input name="name" minlength="2" maxlength="80" required></label><label>Latitude<input name="lat" type="number" min="-90" max="90" step="any" required></label><label>Longitude<input name="lng" type="number" min="-180" max="180" step="any" required></label><div class="actions"><button>Save stop</button><button type="button" id="deactivate-stop" class="danger">Deactivate stop</button></div></form></section></div>
+<form id="stop-form"><label>Name<input name="name" minlength="2" maxlength="80" required></label><label>Latitude<input name="lat" type="number" min="-90" max="90" step="any" required></label><label>Longitude<input name="lng" type="number" min="-180" max="180" step="any" required></label><div class="actions"><button>Save stop</button><button type="button" id="deactivate-stop" class="danger">Deactivate stop</button></div></form></section>
+<!-- Aya: Service 2 tabs (js/admin-schedules.js) -->
+<section id="timetables-panel" hidden><h2>Timetables</h2><label>Route<select id="tt-route"><option value="">Loading…</option></select></label>
+<p id="tt-msg" class="status" role="status"></p><div id="tt-list" class="table-wrap"></div>
+<h3 id="tt-form-title">New timetable</h3>
+<form id="tt-form" novalidate><div class="row"><label>Name<input id="tt-name" minlength="3" maxlength="80" required placeholder="Route A weekday"></label>
+<label>Kind<select id="tt-kind"><option value="weekday">Weekday (Sun–Thu)</option><option value="weekend">Weekend (Fri, Sat)</option><option value="seasonal">Seasonal (replaces the others)</option></select></label>
+<label>Valid from<input id="tt-from" type="date" required></label><label>Valid to<input id="tt-to" type="date" required></label></div>
+<div class="actions"><button id="tt-save">Create timetable</button><button type="button" id="tt-cancel" class="secondary" hidden>Cancel edit</button></div></form></section>
+<section id="departures-panel" hidden><h2 id="dp-title">Departures</h2><p id="dp-none" class="muted">Open a timetable with its "Departures" button in the Timetables tab.</p>
+<p id="dp-msg" class="status" role="status"></p><div id="dp-days-filter" class="actions"></div><div id="dp-list" class="table-wrap"></div>
+<form id="dp-form" hidden novalidate><h3>Add departures</h3><div class="row"><label>Stop<select id="dp-stop"></select></label>
+<label>Times (HH:MM, separated by commas)<input id="dp-times" placeholder="07:30, 08:00, 08:30"></label></div>
+<fieldset class="days" id="dp-days"><legend>Days</legend></fieldset><p class="muted">Up to 100 departures at once.</p><button>Add departures</button></form></section>
+<section id="announcements-panel" hidden><h2>Announcements</h2><p id="an-msg" class="status" role="status"></p><div id="an-list" class="table-wrap"></div>
+<h3 id="an-form-title">Publish an announcement</h3>
+<form id="an-form" novalidate><div class="row"><label>Type<select id="an-type"><option value="delay">Delay</option><option value="cancellation">Cancellation</option><option value="detour">Detour</option><option value="info">Info</option></select></label>
+<label>Route<select id="an-route"><option value="">Campus-wide</option></select></label><label>Stop<select id="an-stop"><option value="">Any stop</option></select></label></div>
+<div class="row"><label>Starts<input id="an-start" type="datetime-local"></label><label>Ends (at most 30 days later)<input id="an-end" type="datetime-local" required></label></div>
+<label>Message (5–300 characters, HTML is removed)<textarea id="an-message" maxlength="300" required></textarea></label>
+<div class="actions"><button id="an-save">Publish</button><button type="button" id="an-cancel" class="secondary" hidden>Cancel edit</button></div></form></section>
+</div>
 </main>
 <script src="config.js" defer></script>
 <script src="js/config.js" defer></script>
 <script src="js/api.js" defer></script>
 <script src="js/nav.js" defer></script>
 <script src="js/admin.js" defer></script>
+<script src="js/admin-schedules.js" defer></script>
 </body></html>
