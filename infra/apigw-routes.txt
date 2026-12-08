@@ -20,3 +20,8 @@ DELETE /api/timetables/{id}
 POST /api/timetables/{id}/departures
 DELETE /api/departures/{id}
 GET /api/departures/next
+GET /api/announcements
+GET /api/announcements/all
+POST /api/announcements
+PATCH /api/announcements/{id}
+DELETE /api/announcements/{id}
