@@ -15,7 +15,7 @@ cp .env.example .env
 npm run setup:shehab
 ```
 
-Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` in the ignored `backend/.env`, then run `npm run seed:admin`. This creates an admin only if the email does not exist. Public registration always creates students. Clear the admin seed password from `.env` after use.
+Then create the Service 2 and favorites tables with `npm run setup:aya`. Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` in the ignored `backend/.env`, then run `npm run seed:admin`, and `npm run seed:demo` for demo stops, routes, timetables and announcements. This creates an admin only if the email does not exist. Public registration always creates students. Clear the admin seed password from `.env` after use.
 
 ```sh
 # Terminal 1, backend/
