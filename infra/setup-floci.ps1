@@ -53,6 +53,9 @@ Push-Location backend
 $env:DYNAMODB_ENDPOINT = "http://localhost:4566"
 node scripts/setup-shehab.js
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Table setup failed" }
+# Aya: Service 2 + favorites tables
+node scripts/setup-aya.js
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Table setup failed" }
 Pop-Location
 
 # 3. Lambda (zip + create or update code)
