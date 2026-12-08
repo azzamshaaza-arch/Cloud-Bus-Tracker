@@ -13,3 +13,10 @@ GET /api/stops
 POST /api/stops
 PATCH /api/stops/{id}
 DELETE /api/stops/{id}
+GET /api/timetables
+POST /api/timetables
+PATCH /api/timetables/{id}
+DELETE /api/timetables/{id}
+POST /api/timetables/{id}/departures
+DELETE /api/departures/{id}
+GET /api/departures/next

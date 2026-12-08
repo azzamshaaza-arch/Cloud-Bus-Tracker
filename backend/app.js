@@ -22,6 +22,8 @@ app.get('/api/health', (req,res) => res.json({ status:'ok', environment:process.
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/routes', require('./routes/routes'));
 app.use('/api/stops', require('./routes/stops'));
+app.use('/api/timetables', require('./routes/timetables'));
+app.use('/api/departures', require('./routes/departures'));
 app.use((req,res) => sendError(res,404,'ROUTE_NOT_FOUND','Route not found.'));
 app.use(errorHandler);
 module.exports = app;
