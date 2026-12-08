@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' http://localhost:3000 http://localhost:4566 http://*.execute-api.localhost.floci.io:4566; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer"><title>Manage routes and stops · Campus Bus Tracker</title>
+<link rel="stylesheet" href="css/style.css"></head>
+<body><nav aria-label="Main navigation"></nav><main><h1>Manage routes and stops</h1><p id="message" role="status" aria-live="polite">Checking access…</p>
+<div id="admin-content" hidden><div class="tabs"><button type="button" data-tab="routes-panel">Routes</button><button type="button" data-tab="stops-panel">Stops</button></div>
+<section id="routes-panel"><h2>Routes</h2><label>Edit an active route<select id="route-select"><option value="">New route</option></select></label>
+<form id="route-form"><label>Name<input name="name" minlength="3" maxlength="80" required></label><label>Description<textarea name="description" maxlength="500"></textarea></label><div class="actions"><button>Save route</button><button type="button" id="deactivate-route" class="danger">Deactivate route</button></div></form>
+<h3>Ordered stops</h3><p>Save a route first, then choose 1–30 active stops. Use the arrow buttons to reorder them.</p><div id="ordered-stops"></div><div class="actions"><button type="button" id="add-stop" class="secondary">Add stop</button><button type="button" id="save-order">Save stop order</button></div></section>
+<section id="stops-panel" hidden><h2>Stops</h2><label>Edit an active stop<select id="stop-select"><option value="">New stop</option></select></label>
+<form id="stop-form"><label>Name<input name="name" minlength="2" maxlength="80" required></label><label>Latitude<input name="lat" type="number" min="-90" max="90" step="any" required></label><label>Longitude<input name="lng" type="number" min="-180" max="180" step="any" required></label><div class="actions"><button>Save stop</button><button type="button" id="deactivate-stop" class="danger">Deactivate stop</button></div></form></section></div>
+</main>
+<script src="config.js" defer></script>
+<script src="js/config.js" defer></script>
+<script src="js/api.js" defer></script>
+<script src="js/nav.js" defer></script>
+<script src="js/admin.js" defer></script>
+</body></html>

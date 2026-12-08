@@ -1,3 +1,4 @@
+require('dotenv').config();
 const app = require('./app');
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`API on http://localhost:${PORT}`));
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log(`API on http://localhost:${port}`));

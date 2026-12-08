@@ -18,6 +18,19 @@ Step "IAM"
 aws iam create-role --role-name cbt-api-role --assume-role-policy-document file://infra/iam/trust-policy.json 2>$null | Out-Null
 aws iam create-policy --policy-name cbt-api-access --policy-document file://infra/iam/cbt-api-policy.json 2>$null | Out-Null
 aws iam attach-role-policy --role-name cbt-api-role --policy-arn "arn:aws:iam::${Account}:policy/cbt-api-access"
+# Apply revised permissions to existing deployments as well as new ones.
+$PolicyArn = "arn:aws:iam::${Account}:policy/cbt-api-access"
+$DefaultVersion = aws iam get-policy --policy-arn $PolicyArn --query "Policy.DefaultVersionId" --output text
+$DeployedDocument = aws iam get-policy-version --policy-arn $PolicyArn --version-id $DefaultVersion --query "PolicyVersion.Document" --output json
+$DesiredDocument = Get-Content infra/iam/cbt-api-policy.json -Raw
+if (($DeployedDocument | ConvertFrom-Json | ConvertTo-Json -Depth 30 -Compress) -ne ($DesiredDocument | ConvertFrom-Json | ConvertTo-Json -Depth 30 -Compress)) {
+  $Versions = (aws iam list-policy-versions --policy-arn $PolicyArn | ConvertFrom-Json).Versions
+  if ($Versions.Count -ge 5) {
+    $Oldest = $Versions | Where-Object { -not $_.IsDefaultVersion } | Sort-Object CreateDate | Select-Object -First 1
+    aws iam delete-policy-version --policy-arn $PolicyArn --version-id $Oldest.VersionId
+  }
+  aws iam create-policy-version --policy-arn $PolicyArn --policy-document file://infra/iam/cbt-api-policy.json --set-as-default | Out-Null
+}
 aws iam list-attached-role-policies --role-name cbt-api-role --output table
 
 # 2. Secrets Manager (value generated here, never saved in the repo)
@@ -34,21 +47,42 @@ if ($LASTEXITCODE -ne 0) {
   Write-Host "secret created"
 } else { Write-Host "secret exists" }
 
+# Shehab's additive table bootstrap (Aya can merge this into her full data setup).
+Step "Routes, stops and authentication tables"
+Push-Location backend
+$env:DYNAMODB_ENDPOINT = "http://localhost:4566"
+node scripts/setup-shehab.js
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Table setup failed" }
+Pop-Location
+
 # 3. Lambda (zip + create or update code)
 Step "Lambda"
 Push-Location backend
 if (Test-Path lambda.zip) { Remove-Item lambda.zip }
-tar -a -cf lambda.zip app.js lambda.js package.json node_modules
+tar -a -cf lambda.zip app.js lambda.js db.js middleware routes controllers services package.json package-lock.json node_modules
 Pop-Location
 aws lambda get-function --function-name cbt-api 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) {
   aws lambda create-function --function-name cbt-api --runtime nodejs24.x --handler lambda.handler `
     --role "arn:aws:iam::${Account}:role/cbt-api-role" --zip-file fileb://backend/lambda.zip --timeout 10 `
-    --environment "Variables={CORS_ORIGINS=http://localhost:4566,NODE_ENV=production}" | Out-Null
+    --environment "Variables={CORS_ORIGINS=http://localhost:4566,NODE_ENV=production,DYNAMODB_ENDPOINT=http://floci:4566}" | Out-Null
 } else {
   aws lambda update-function-code --function-name cbt-api --zip-file fileb://backend/lambda.zip | Out-Null
 }
 aws lambda wait function-active-v2 --function-name cbt-api
+aws lambda wait function-updated-v2 --function-name cbt-api
+# Preserve any other Lambda configuration supplied by the deployment owner.
+$FunctionConfig = aws lambda get-function-configuration --function-name cbt-api | ConvertFrom-Json
+$Variables = @{}
+if ($FunctionConfig.Environment.Variables) {
+  $FunctionConfig.Environment.Variables.PSObject.Properties | ForEach-Object { $Variables[$_.Name] = $_.Value }
+}
+$Variables["DYNAMODB_ENDPOINT"] = "http://floci:4566"
+$EnvironmentFile = Join-Path $env:TEMP "cbt-lambda-env.json"
+try {
+  [IO.File]::WriteAllText($EnvironmentFile, (@{ Variables = $Variables } | ConvertTo-Json -Compress))
+  aws lambda update-function-configuration --function-name cbt-api --environment "file://$EnvironmentFile" | Out-Null
+} finally { Remove-Item $EnvironmentFile -ErrorAction SilentlyContinue }
 aws lambda wait function-updated-v2 --function-name cbt-api
 
 # 4. CloudWatch Logs retention + error alarm
@@ -70,6 +104,16 @@ if (-not $API_ID -or $API_ID -eq "None") {
   aws apigatewayv2 create-stage --api-id $API_ID --stage-name '$default' --auto-deploy | Out-Null
   aws lambda add-permission --function-name cbt-api --statement-id apigw-invoke --action lambda:InvokeFunction `
     --principal apigateway.amazonaws.com --source-arn "arn:aws:execute-api:${Region}:${Account}:$API_ID/*" | Out-Null
+}
+# Add missing Service 1/auth routes and preflights on both first setup and redeploy.
+$INT_ID = aws apigatewayv2 get-integrations --api-id $API_ID --query "Items[0].IntegrationId" --output text
+$ExistingRoutes = (aws apigatewayv2 get-routes --api-id $API_ID | ConvertFrom-Json).Items.RouteKey
+$RouteKeys = Get-Content infra/apigw-routes.txt | Where-Object { $_.Trim() -and -not $_.StartsWith("#") }
+$RouteKeys += $RouteKeys | ForEach-Object { "OPTIONS " + ($_ -split " ", 2)[1] } | Select-Object -Unique
+foreach ($RouteKey in $RouteKeys) {
+  if ($ExistingRoutes -notcontains $RouteKey) {
+    aws apigatewayv2 create-route --api-id $API_ID --route-key $RouteKey --target "integrations/$INT_ID" | Out-Null
+  }
 }
 $API_URL = "http://$API_ID.execute-api.localhost.floci.io:4566"
 [IO.File]::WriteAllText("$PWD\infra\vars.ps1", "`$API_ID = `"$API_ID`"`n`$API_URL = `"$API_URL`"`n")

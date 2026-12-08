@@ -1,1 +1,15 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>Campus Bus Tracker</title></head><body><h1>Campus Bus Tracker</h1><p>API status: <span id="status">checking...</span></p><script src="config.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' http://localhost:3000 http://localhost:4566 http://*.execute-api.localhost.floci.io:4566; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer"><title>Routes · Campus Bus Tracker</title>
+<link rel="stylesheet" href="css/style.css"></head>
+<body><nav aria-label="Main navigation"></nav><main><h1>Find your campus route</h1><p class="muted">Browse shuttle routes and see their stops on the map.</p>
+<form id="search" class="search"><label for="q">Search routes<input id="q" name="q" maxlength="50" placeholder="Route name"></label><button>Search</button></form>
+<p id="message" role="status" aria-live="polite"></p><section class="table-wrap"><table><thead><tr><th>Route</th><th>Description</th><th>Stops</th></tr></thead><tbody id="routes"></tbody></table></section>
+</main>
+<script src="config.js" defer></script>
+<script src="js/config.js" defer></script>
+<script src="js/api.js" defer></script>
+<script src="js/nav.js" defer></script>
+<script src="js/routes.js" defer></script>
+</body></html>
