@@ -81,6 +81,7 @@ if ($FunctionConfig.Environment.Variables) {
   $FunctionConfig.Environment.Variables.PSObject.Properties | ForEach-Object { $Variables[$_.Name] = $_.Value }
 }
 $Variables["DYNAMODB_ENDPOINT"] = "http://floci:4566"
+$Variables["CONFIG_SECRET"] = "cbt/config"   # Aya: services/config.js reads it once per cold start
 $EnvironmentFile = Join-Path $env:TEMP "cbt-lambda-env.json"
 try {
   [IO.File]::WriteAllText($EnvironmentFile, (@{ Variables = $Variables } | ConvertTo-Json -Compress))
