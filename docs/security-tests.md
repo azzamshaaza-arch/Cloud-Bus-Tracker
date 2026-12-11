@@ -1,27 +1,43 @@
 # Security test evidence
 
-Date: 8 December 2026 (Africa/Cairo). Local results use the test harness; deployed actual status codes and screenshots remain pending. No row below claims a successful integrated security run.
+**Live run:** 11 December 2026, 4:46 PM (Africa/Cairo), against the deployed EC2 version through the load balancer (`API_URL=http://localhost:8088`): 2 EC2 instances behind `cbt-alb`, Auto Scaling group `cbt-asg`, DynamoDB, Secrets Manager `cbt/config`, CloudWatch `/cbt/ec2`.
+**Result:** 16 tests, **0 failed**. 11 passed fully and 5 passed their automated part, with screenshot evidence listed below. Screenshot: `evidence/security-tests-live.png`.
 
-Run `bash tests/security-tests.sh` against your own Floci API. Set ADMIN_TOKEN, TEST_STOP_ID, INVALID_TIMETABLE_JSON and EXPIRED_TOKEN locally for their dependent tests. Tokens must never be committed. The suite uses curl, reports HTTP statuses and marks missing/manual evidence SKIP. Exit codes: 0 complete pass, 1 failure, 2 incomplete evidence. Test 8 runs last because it rate-limits the caller IP. It leaves randomly named student accounts in the test database; only explicitly created favorites are removed and routes are soft-deactivated.
+How to rerun (PowerShell, repo root):
 
-| # | Request or test | Expected | Local status and remaining work | Live actual / evidence |
+```powershell
+$env:AWS_PROFILE="floci"; $env:AWS_ENDPOINT_URL="http://localhost:4566"; $env:API_URL="http://localhost:8088"
+node tests\security-tests.js
+```
+
+The suite logs in as admin from the git-ignored `backend/.env` without printing it, creates disposable student accounts, and never prints tokens. Test 8 runs last because it triggers the login lock: logins from the same IP are refused for 15 minutes afterwards, so never run it right before a demo.
+
+| # | Test (owner) | Request | Expected | Live result (HTTP) |
 | --- | --- | --- | --- | --- |
-| 1 | Unauthenticated favorites | 401 AUTH_REQUIRED | Shaza integration required | Pending |
-| 2 | Student route writes | 403 FORBIDDEN | Covered locally | Pending |
-| 3 | Student announcement writes | 403 | Aya integration required | Pending |
-| 4 | Favorite ownership | B gets no A data; delete 404 | Shaza integration and TEST_STOP_ID | Pending |
-| 5 | Invalid input | 400 / 413 / 415 | S1 covered locally; INVALID_TIMETABLE_JSON for S2 | Pending |
-| 6 | Injection | 200 empty / 400 | Covered locally | Pending |
-| 7 | Stored XSS | Tags removed; text rendering and CSP | S1 covered; browser/announcement evidence pending | Pending |
-| 8 | Brute force | 6th failed attempt 429 | Covered locally; logs/monitor pending | Pending |
-| 9 | Gateway allow-list | Gateway 404, no invocation | Deployment required | Pending |
-| 10 | Expiry and logout | 401 after expiry/logout | Covered locally; EXPIRED_TOKEN for live expiry | Pending |
-| 11 | CORS | No ACAO for evil origin | Covered locally | Pending |
-| 12 | Secret exposure | No exposed credentials/env files | Local heuristic scan only | Pending |
-| 13 | Sensitive logs | No credentials in CloudWatch | CloudWatch review required | Pending |
-| 14 | Mass assignment | role remains student | Covered locally | Pending |
-| 15 | IAM | Exact scoped resources; append-only audit | Local policy only; deployed review pending | Pending |
-| 16 | Headers | nosniff, DENY, CSP; no x-powered-by | API covered locally; deployed page check pending | Pending |
+| 1 | Unauthenticated access (Shaza) | `GET /api/favorites` without a token | 401 | **PASS** [401] |
+| 2 | Unauthorized role (Shehab) | Student `POST /api/routes` | 403 | **PASS** [403] |
+| 3 | Unauthorized role (Aya) | Student `POST /api/announcements` | 403 | **PASS** [403] |
+| 4 | Ownership / object access (Shaza) | Student A saves a favorite; student B lists and deletes it | B cannot see it; delete 404; A keeps it | **PASS** [201, 200, 404, 200] |
+| 5 | Invalid input (all) | Empty body, 20 kB body, `text/plain`, NoSQL-style id, latitude 500, invalid timetable | 400 / 413 / 415 / 400 / 400 / 400 | **PASS** [400, 413, 415, 400, 400, 400] |
+| 6 | Injection (Shehab) | `GET /api/routes?q=' OR 1=1 --` and a 51-character query | 200 empty list / 400 | **PASS** [200, 400] |
+| 7 | Stored XSS (Shehab) | Admin creates a route named `<script>alert(1)</script>Route` | Tags removed; pages use CSP `script-src 'self'` | **PASS** (automated) [201]; screenshot of the page CSP in the browser pending |
+| 8 | Brute force (Shaza) | 8 wrong passwords | 401 × 5, then 429 | **PASS** (automated) [401 ×5, 429 ×3]; Security Monitor screenshot pending |
+| 9 | Unknown routes and methods (Shehab) | `DELETE /api/users`, `GET /admin`, `TRACE /api/routes` | 404 / 405, never 200 | **PASS** [404, 404, 405] |
+| 10 | Logout and session expiry (Shehab) | Logout, then `GET /api/auth/me` with the old token | 204, then 401 | **PASS** (logout) [201, 200, 204, 401]; expiry relies on the CbtSessions TTL |
+| 11 | CORS (Shaza) | Preflight from `http://evil.example` | No `Access-Control-Allow-Origin` | **PASS** |
+| 12 | Secret exposure review (all) | Scan of tracked files and the full Git history for keys, tokens and `.env` files | Nothing found | **PASS** (automated); GitHub secret-scanning screenshot pending |
+| 13 | Sensitive data in logs (Shaza) | Search `/cbt/ec2` for this run's test password and for `Bearer ` | 0 matches | **PASS**: 755 REQUEST lines reviewed, 0 passwords, 0 bearer tokens |
+| 14 | Mass assignment (Shehab) | Register with `"role":"admin"` | Account is still `student` | **PASS** [200] |
+| 15 | Least privilege (Shehab, Aya) | `infra/iam/cbt-api-policy.json` and the deployed role `cbt-ec2-role` | No `*` resources; audit log cannot be deleted | **PASS** (policy file); the deployed role was also checked by `4-check.ps1`. Floci does not enforce IAM, so the policy is verified by inspection |
+| 16 | Security headers (Shehab, Shaza) | `GET /api/routes` and the page sources | nosniff, `DENY`, CSP; no `X-Powered-By` | **PASS** [200] |
+
+Deployment checks (`infra/floci-ec2/4-check.ps1`, same day): **18 passed, 0 failed**. They cover IMDSv2, the encrypted disk, the security group accepting only the load balancer with no SSH, a private encrypted backup bucket, no backend or `.env` in the website bucket, and the secret value never being printed.
+
+### Screenshots still to add
+
+- 7: create a route named `<b>Test</b>` as admin and show that the route page displays it as plain text.
+- 8: after the run, the Security Monitor page with the failed logins, plus the `cbt-failed-logins` alarm.
+- 12: GitHub, then Security, then Secret scanning: no alerts.
 
 ## Found and fixed
 
