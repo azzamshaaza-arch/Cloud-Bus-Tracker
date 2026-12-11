@@ -126,3 +126,160 @@ Authorization: Bearer {{token}}
 ### Logged out identity (expected 401)
 GET {{baseUrl}}/api/auth/me
 Authorization: Bearer {{token}}
+
+
+### =====================================================================
+### Service 2 (Aya): timetables, departures, announcements
+### =====================================================================
+@aya_admin = PASTE_ADMIN_TOKEN
+@aya_student = PASTE_STUDENT_TOKEN
+
+### ---------- Public reads ----------
+
+### Timetable of Route A today (Cairo date by default)
+GET {{baseUrl}}/api/timetables?routeId=RT-1
+
+### Route A on a Friday (weekend timetable)
+GET {{baseUrl}}/api/timetables?routeId=RT-1&date=2026-12-11
+
+### Route B today: exam (seasonal) timetable replaces the weekday one
+GET {{baseUrl}}/api/timetables?routeId=RT-2
+
+### Every timetable of Route C incl. expired (admin page data)
+GET {{baseUrl}}/api/timetables?routeId=RT-3&view=all
+
+### Next 3 departures from Main Gate
+GET {{baseUrl}}/api/departures/next?stopId=ST-1&limit=3
+
+### Active announcements (all / for one route)
+GET {{baseUrl}}/api/announcements
+###
+GET {{baseUrl}}/api/announcements?routeId=RT-1
+
+### ---------- Admin writes ----------
+
+### Create a timetable -> 201 (copy timetableId)
+POST {{baseUrl}}/api/timetables
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "routeId": "RT-1", "name": "Route A Ramadan", "kind": "seasonal", "effectiveFrom": "2027-02-17", "effectiveTo": "2027-03-18" }
+
+### Add departures -> 201
+POST {{baseUrl}}/api/timetables/TT-REPLACE/departures
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "departures": [
+  { "stopId": "ST-1", "time": "08:00", "dayOfWeek": 0 },
+  { "stopId": "ST-2", "time": "08:04", "dayOfWeek": 0 }
+] }
+
+### Rename / extend -> 200
+PATCH {{baseUrl}}/api/timetables/TT-REPLACE
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "name": "Route A Ramadan 2027", "effectiveTo": "2027-03-20" }
+
+### Deactivate -> 200
+PATCH {{baseUrl}}/api/timetables/TT-REPLACE
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "status": "inactive" }
+
+### Delete timetable + its departures -> 204
+DELETE {{baseUrl}}/api/timetables/TT-REPLACE
+Authorization: Bearer {{aya_admin}}
+
+### Delete one departure -> 204
+DELETE {{baseUrl}}/api/departures/DP-REPLACE
+Authorization: Bearer {{aya_admin}}
+
+### Publish a delay -> 201
+POST {{baseUrl}}/api/announcements
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "type": "delay", "routeId": "RT-1", "message": "Route A is 15 minutes late", "endsAt": "2026-12-31T22:00:00Z" }
+
+### All announcements (admin) -> 200
+GET {{baseUrl}}/api/announcements/all
+Authorization: Bearer {{aya_admin}}
+
+### Edit -> 200    /   make campus-wide with "routeId": null
+PATCH {{baseUrl}}/api/announcements/AN-REPLACE
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "message": "Route A is 25 minutes late" }
+
+### Delete -> 204
+DELETE {{baseUrl}}/api/announcements/AN-REPLACE
+Authorization: Bearer {{aya_admin}}
+
+### ---------- Invalid input (expect 400 / 404 / 409 / 415) ----------
+
+### time 25:99 -> 400 INVALID_TIME
+POST {{baseUrl}}/api/timetables/TT-A-WKD/departures
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "departures": [ { "stopId": "ST-1", "time": "25:99", "dayOfWeek": 1 } ] }
+
+### Friday in a weekday timetable -> 400 DAY_NOT_IN_TIMETABLE
+POST {{baseUrl}}/api/timetables/TT-A-WKD/departures
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "departures": [ { "stopId": "ST-1", "time": "10:00", "dayOfWeek": 5 } ] }
+
+### end before start -> 400 INVALID_DATE_RANGE
+POST {{baseUrl}}/api/timetables
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "routeId": "RT-1", "name": "Bad dates", "kind": "weekday", "effectiveFrom": "2026-12-10", "effectiveTo": "2026-12-01" }
+
+### mass assignment -> 400 UNKNOWN_FIELD
+POST {{baseUrl}}/api/timetables
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "routeId": "RT-1", "name": "Mass", "kind": "weekday", "effectiveFrom": "2026-12-01", "effectiveTo": "2026-12-10", "createdBy": "hacker" }
+
+### limit 50 -> 400 INVALID_LIMIT
+GET {{baseUrl}}/api/departures/next?stopId=ST-1&limit=50
+
+### unknown stop -> 404
+GET {{baseUrl}}/api/departures/next?stopId=ST-404
+
+### text/plain -> 415
+POST {{baseUrl}}/api/announcements
+Authorization: Bearer {{aya_admin}}
+Content-Type: text/plain
+
+hello
+
+### ---------- Security ----------
+
+### No token -> 401 AUTH_REQUIRED
+POST {{baseUrl}}/api/announcements
+Content-Type: application/json
+
+{ "type": "delay", "message": "No token here", "endsAt": "2099-01-01T00:00:00Z" }
+
+### Student publishes a fake delay -> 403 FORBIDDEN_ROLE (security test 3)
+POST {{baseUrl}}/api/announcements
+Authorization: Bearer {{aya_student}}
+Content-Type: application/json
+
+{ "type": "delay", "message": "Fake delay from a student", "endsAt": "2099-01-01T00:00:00Z" }
+
+### Stored XSS -> 201, message saved as "Delay" (security test 7)
+POST {{baseUrl}}/api/announcements
+Authorization: Bearer {{aya_admin}}
+Content-Type: application/json
+
+{ "type": "delay", "message": "<script>alert(1)</script>Delay at Library", "endsAt": "2099-01-01T00:00:00Z" }

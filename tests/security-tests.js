@@ -12,6 +12,13 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(),'cbt-security-'));
 let failures=0, skipped=0, codes=[];
 const suffix=randomUUID().slice(0,8), password='Test-'+randomUUID();
 let student, other, admin=process.env.ADMIN_TOKEN;
+// EC2 version: the load balancer (e.g. http://localhost:8088) fronts nginx + Express, not API Gateway.
+const viaGateway = url.hostname.endsWith('.localhost.floci.io');
+// Reads ADMIN_EMAIL / ADMIN_PASSWORD from the git-ignored backend/.env without printing them.
+function localEnv(name) {
+  if (process.env[name]) return process.env[name];
+  try { const line=fs.readFileSync(path.join(__dirname,'..','backend','.env'),'utf8').split(/\r?\n/).find(l=>l.startsWith(name+'=')); return line ? line.slice(name.length+1).trim().replace(/^['"]|['"]$/g,'') : ''; } catch { return ''; }
+}
 function http(method, route, body, token, headers=[]) {
   const args=['--silent','--show-error','--max-time','20','-X',method,'-D',path.join(temp,'headers'),'-o',path.join(temp,'body'),'-w','%{http_code}',base+route];
   if (token) args.push('-H','Authorization: Bearer '+token);
@@ -43,6 +50,12 @@ function account(tag) {
 (async()=>{
   try {
     expect(http('GET','/api/health'),200);student=account('a');other=account('b');
+    if (!admin && localEnv('ADMIN_EMAIL') && localEnv('ADMIN_PASSWORD')) {
+      const r=http('POST','/api/auth/login',{email:localEnv('ADMIN_EMAIL'),password:localEnv('ADMIN_PASSWORD')});
+      if (r.status===200 && r.data?.token) admin=r.data.token; else console.log('NOTE admin login failed (HTTP '+r.status+'); admin-only checks will SKIP.');
+    }
+    if (!process.env.TEST_STOP_ID) { const s=http('GET','/api/stops'); const first=Array.isArray(s.data)?s.data.find(x=>!x.status||x.status==='active'):null; if (first) process.env.TEST_STOP_ID=first.stopId; }
+    if (!process.env.INVALID_TIMETABLE_JSON) process.env.INVALID_TIMETABLE_JSON=JSON.stringify({routeId:'not a valid id!',name:''});
     await run(1,'Unauthenticated favorites',()=>expect(http('GET','/api/favorites'),401));
     await run(2,'Student cannot create routes',()=>expect(http('POST','/api/routes',{name:'Forbidden '+suffix},student),403));
     await run(3,'Student cannot publish announcements',()=>expect(http('POST','/api/announcements',{},student),403));
@@ -50,10 +63,11 @@ function account(tag) {
       const stopId=process.env.TEST_STOP_ID;if (!stopId) skip('Set TEST_STOP_ID to an active disposable stop.');
       expect(http('POST','/api/favorites',{stopId},student),201);
       try {
-        const list=expect(http('GET','/api/favorites',undefined,other),200).data;
+        const listOf=d=>Array.isArray(d)?d:d?.favorites;
+        const list=listOf(expect(http('GET','/api/favorites',undefined,other),200).data);
         check(Array.isArray(list) && !list.some(x=>x.stopId===stopId),'Other student sees the favorite or response contract differs.');
         expect(http('DELETE','/api/favorites/'+stopId,undefined,other),404);
-        const own=expect(http('GET','/api/favorites',undefined,student),200).data;
+        const own=listOf(expect(http('GET','/api/favorites',undefined,student),200).data)||[];
         check(own.some(x=>x.stopId===stopId),'Owner favorite changed.');
       } finally {http('DELETE','/api/favorites/'+stopId,undefined,student);}
     });
@@ -76,11 +90,12 @@ function account(tag) {
       skip('S1 sanitization checked; capture browser CSP evidence and Aya’s announcement test.');
     });
     // Run brute force last so this IP can finish all other authentication checks.
-    await run(9,'Gateway allow-list',()=>{
+    await run(9,viaGateway?'Gateway allow-list':'Unknown routes and methods refused',()=>{
       for (const [method,p] of [['DELETE','/api/users'],['GET','/admin'],['TRACE','/api/routes']]) {
-        const r=expect(http(method,p),404);check(r.data?.message==='Not Found','Expected API Gateway 404, not Express fallback.');
+        if (viaGateway) { const r=expect(http(method,p),404);check(r.data?.message==='Not Found','Expected API Gateway 404, not Express fallback.'); }
+        else { const r=http(method,p); codes.push(r.status); check(r.status===404||r.status===405,'expected HTTP 404 or 405, got '+r.status); }
       }
-      skip('HTTP checks completed; verify no matching Lambda invocation in CloudWatch.');
+      if (viaGateway) skip('HTTP checks completed; verify no matching Lambda invocation in CloudWatch.');
     });
     await run(10,'Logout and expiry',()=>{
       const token=account('logout');expect(http('POST','/api/auth/logout',{},token),204);expect(http('GET','/api/auth/me',undefined,token),401);
@@ -91,8 +106,34 @@ function account(tag) {
       const r=http('OPTIONS','/api/routes',undefined,undefined,['Origin: http://evil.example','Access-Control-Request-Method: POST']);
       check(!/^access-control-allow-origin:/im.test(r.headers),'Foreign origin allowed.');
     });
-    await run(12,'Secret exposure',()=>{execFileSync('python3',['tests/secret-review.py'],{stdio:'inherit'});skip('Local review passed; inspect GitHub alerts, personal repo and deployed bucket.');});
-    await run(13,'Sensitive log review',()=>skip('Review CloudWatch for password, Bearer and token values; record redacted evidence.'));
+    await run(12,'Secret exposure',()=>{
+      const py=['python3','python','py'].find(c=>{try{execFileSync(c,['--version'],{stdio:'ignore'});return true;}catch{return false;}});
+      // Same checks as tests/secret-review.py, in Node when Python is not installed. Prints locations only.
+      const out=py?execFileSync(py,['tests/secret-review.py'],{encoding:'utf8'}):(()=>{
+        const pats=[/AKIA[0-9A-Z]{16}/,/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,/gh[pousr]_[A-Za-z0-9]{30,}/,/aws_secret_access_key[ \t]*[=:][ \t]*['"]?[A-Za-z0-9\/+=]{40}/i];
+        const files=execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
+        const issues=[];
+        for (const f of files) {
+          const name=path.basename(f); if (!fs.existsSync(f)||!fs.statSync(f).isFile()) continue;
+          if (name==='.env'||(name.startsWith('.env.')&&name!=='.env.example')) issues.push(f+' (environment file)');
+          if (!/\.(png|jpg|zip)$/i.test(f)&&pats.some(r=>r.test(fs.readFileSync(f,'latin1')))) issues.push(f+' (possible credential)');
+        }
+        const history=execFileSync('git',['log','-p','--all','--format=commit %h'],{encoding:'latin1',maxBuffer:1<<28});
+        if (pats.some(r=>r.test(history))) issues.push('git history (possible credential; review privately)');
+        return issues.map(i=>'REVIEW '+i+'\n').join('')+(issues.length?'':'Heuristic secret scan (Node): PASS. Files and full git history checked.\n');
+      })();
+      process.stdout.write(out);
+      check(!/^REVIEW /m.test(out),'Secret review flagged files (see REVIEW lines).');skip('Local review passed; inspect GitHub alerts, personal repo and deployed bucket.');});
+    await run(13,'Sensitive log review',()=>{
+      if (viaGateway) skip('Review CloudWatch for password, Bearer and token values; record redacted evidence.');
+      // Searches the EC2 log group for this run's test password and for bearer tokens. Prints counts only.
+      const find=pattern=>{ try { return Number(execFileSync('aws',['logs','filter-log-events','--log-group-name','/cbt/ec2','--filter-pattern',pattern,'--query','length(events)','--output','text'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim())||0; } catch { return -1; } };
+      const pw=find('"'+password+'"'), bearer=find('"Bearer "'), total=find('REQUEST');
+      if (pw<0||bearer<0||total<0) skip('AWS CLI not available; review /cbt/ec2 manually.');
+      check(total>0,'No REQUEST lines in /cbt/ec2, so there was nothing to review.');
+      check(pw===0,'The test password appears in the logs.');check(bearer===0,'A bearer token appears in the logs.');
+      console.log('   reviewed '+total+' REQUEST log lines: 0 passwords, 0 bearer tokens');
+    });
     await run(14,'Registration cannot assign admin',()=>{check(expect(http('GET','/api/auth/me',undefined,student),200).data.role==='student','Role escalation.');});
     await run(15,'IAM review',()=>{
       const policy=JSON.parse(fs.readFileSync('infra/iam/cbt-api-policy.json','utf8'));

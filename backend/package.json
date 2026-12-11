@@ -9,7 +9,11 @@
     "dev": "node --watch server.js",
     "zip": "node scripts/package.js",
     "setup:shehab": "node scripts/setup-shehab.js",
-    "seed:admin": "node scripts/seed-admin.js"
+    "seed:admin": "node scripts/seed-admin.js",
+    "setup:aya": "node scripts/setup-aya.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "backup": "node scripts/export-data.js",
+    "restore": "node scripts/import-data.js"
   },
   "keywords": [],
   "author": "",

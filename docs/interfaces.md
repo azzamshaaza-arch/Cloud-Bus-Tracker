@@ -14,6 +14,10 @@ These interfaces implement the supplied Shehab task plan. Names are CommonJS exp
 | `sendError(res,status,code,message)` | backend/middleware/errors.js | { error: { code, message } } |
 | `log(level,event,data)` | backend/middleware/logger.js | JSON line; explicit safe field allow-list |
 | `audit(req,action,resource)` | backend/middleware/audit.js | Appends CbtAuditLog item and emits ADMIN_CHANGE |
+| `queryAll`, `scanAll`, `batchGetByIds`, `batchWriteAll` | backend/db.js | Aya: paged Query/Scan; batched BatchGet (100) and BatchWrite (25) with retries |
+| `getNextDepartures(stopId, now, limit)` | backend/services/departures.js | Aya: [{departureId, routeId, routeName, stopId, time, minutesAway, timetableKind}] |
+| `getActiveAnnouncements({stopIds, routeIds}, now)` | backend/services/announcements.js | Aya: active announcements that are campus-wide or match the stops/routes |
+| `getConfig()` | backend/services/config.js | Aya: settings from Secrets Manager cbt/config, cached per cold start |
 | `apiRequest(path,options)` | frontend/js/api.js | JSON body object; returns parsed JSON or null for 204; throws Error with status/code |
 | `showStopsMap(elementId,stops,drawLine)` | frontend/js/stops-map.js | Reusable Leaflet map; popup labels use textContent; returns map or null |
 
@@ -27,6 +31,10 @@ These interfaces implement the supplied Shehab task plan. Names are CommonJS exp
 | CbtRoutes | routeId | — | name, nameLower, description, status, stops: [{stopId,order}], version |
 | CbtStops | stopId | — | name, nameLower, lat, lng, status |
 | CbtAuditLog | day | at | ISO day; ISO timestamp plus UUID; timestamp, userId, action, resource |
+| CbtTimetables | timetableId | — | routeId, name, kind, effectiveFrom, effectiveTo, status; GSI RouteIndex (routeId) |
+| CbtDepartures | departureId | — | timetableId, routeId, stopId, time, dayOfWeek, dowTime ("1#07:30"); GSIs StopTimeIndex (stopId, dowTime), TimetableIndex (timetableId, dowTime) |
+| CbtAnnouncements | announcementId | — | type, message, routeId?, stopId?, startsAt, endsAt (UTC ISO) |
+| CbtFavorites | userId | stopId | created by setup-aya.js for Service 3 |
 
 Route name reservations share CbtRoutes with internal keys `name#<sha256(lowercase name)>` and an `owner` attribute. They have no status and never appear in public scans. Transactions conditionally reserve names and write versioned route items; rename deletes only the old reservation. IAM permits DeleteItem only for those reservation keys. Public route deletion remains a status update. Seed scripts should create routes through `services/routes.create` so reservations exist. Legacy seed items are checked by scan, but concurrent imports bypassing that service cannot guarantee uniqueness.
 

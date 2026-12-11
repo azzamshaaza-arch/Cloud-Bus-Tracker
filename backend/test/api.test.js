@@ -18,9 +18,10 @@ db.send = async command => {
   if (name==='PutCommand') { if (p.ConditionExpression && t.has(key(p.TableName,p.Item))) conditional(); save(p.TableName,p.Item);return {}; }
   if (name==='DeleteCommand') { t.delete(key(p.TableName,p.Key));return {}; }
   if (name==='ScanCommand') {
-    let items=[...t.values()].filter(x=> x.nameLower !== undefined);
-    if (p.ExpressionAttributeValues[':active']) items=items.filter(x=>x.status==='active' && x.nameLower.includes(p.ExpressionAttributeValues[':q']));
-    else items=items.filter(x=>x.nameLower===p.ExpressionAttributeValues[':n']);
+    const values=p.ExpressionAttributeValues || {};
+    let items=[...t.values()];
+    if (values[':active']) items=items.filter(x=>x.status==='active' && x.nameLower && x.nameLower.includes(values[':q']));
+    else if (values[':n']) items=items.filter(x=>x.nameLower===values[':n']);
     return { Items:structuredClone(items) };
   }
   if (name==='QueryCommand') return { Items:[...t.values()].filter(x=>x.subject===p.ExpressionAttributeValues[':s'] && x.at>=p.ExpressionAttributeValues[':since']).slice(0,p.Limit) };
@@ -34,7 +35,8 @@ db.send = async command => {
     const reasons=p.TransactItems.map(op=> {
       if (!op.Put) return { Code:'None' };
       const p=op.Put, old=table(p.TableName).get(key(p.TableName,p.Item));
-      const fail=p.ExpressionAttributeValues ? !old || (old.version !== undefined && old.version !== p.ExpressionAttributeValues[':v']) : !!old;
+      const v=p.ExpressionAttributeValues || {};
+      const fail=v[':me'] !== undefined ? !!old && old.owner !== v[':me'] : v[':v'] !== undefined ? !old || (old.version !== undefined && old.version !== v[':v']) : !!old;
       return { Code:fail?'ConditionalCheckFailed':'None' };
     });
     if (reasons.some(r=>r.Code!=='None')) { const e=new Error('transaction');e.name='TransactionCanceledException';e.CancellationReasons=reasons;throw e; }
@@ -107,6 +109,26 @@ test('all route and stop mutations require authentication and admin role',async(
     await auth(request(app)[method](path),false).send(body).expect(403);
   }
 });
+test('admin route and stop management lists require an admin',async()=>{
+  for (const path of ['/api/admin/routes','/api/admin/stops']) {
+    await request(app).get(path).expect(401);
+    await auth(request(app).get(path),false).expect(403);
+  }
+});
+test('admin management lists include inactive routes and stops',async()=>{
+  save(T.routes,{routeId:'old-route',name:'Old Loop',status:'inactive'});
+  save(T.stops,{stopId:'old-stop',name:'Old Gate',lat:30,lng:31,status:'inactive'});
+  const routes=(await auth(request(app).get('/api/admin/routes')).expect(200)).body;
+  const stops=(await auth(request(app).get('/api/admin/stops')).expect(200)).body;
+  assert.equal(routes[0].routeId,'old-route');assert.equal(routes[0].status,'inactive');assert.deepEqual(routes[0].stops,[]);
+  assert.equal(stops[0].stopId,'old-stop');assert.equal(stops[0].status,'inactive');
+});
+test('timetables and next departures require a logged-in user',async()=>{
+  await request(app).get('/api/timetables?routeId=RT-1').expect(401);
+  await request(app).get('/api/departures/next?stopId=ST-1').expect(401);
+  await auth(request(app).get('/api/timetables?routeId=RT-1'),false).expect(404);
+  await auth(request(app).get('/api/departures/next?stopId=ST-1'),false).expect(404);
+});
 test('route lifecycle, case insensitive uniqueness, sanitization, search and soft delete',async()=>{
   const created=await auth(request(app).post('/api/routes')).send({name:'<b>Campus Loop</b>',description:'Main campus'}).expect(201);
   const id=created.body.routeId;assert.equal(created.body.name,'Campus Loop');
@@ -119,6 +141,26 @@ test('route lifecycle, case insensitive uniqueness, sanitization, search and sof
   assert.deepEqual((await request(app).get('/api/routes')).body,[]);
   await request(app).get('/api/routes/'+id).expect(404);
   assert.equal(table(T.auditLog).size,3);
+});
+test('legacy routes without version, nameLower or stops can be reactivated safely',async()=>{
+  save(T.routes,{routeId:'legacy-route',name:'Legacy Loop',status:'inactive'});
+  const changed=await auth(request(app).patch('/api/routes/legacy-route')).send({status:'active'}).expect(200);
+  assert.equal(changed.body.routeId,'legacy-route');
+  assert.equal(changed.body.status,'active');
+  assert.equal(changed.body.nameLower,'legacy loop');
+  assert.deepEqual(changed.body.stops,[]);
+  assert.equal((await request(app).get('/api/routes')).body[0].routeId,'legacy-route');
+  assert.equal((await request(app).get('/api/routes/legacy-route').expect(200)).body.stops.length,0);
+});
+test('legacy route that already owns its name lock can be reactivated, but another route cannot take the name',async()=>{
+  const { createHash } = require('crypto');
+  const lock = n => 'name#' + createHash('sha256').update(n).digest('hex');
+  save(T.routes,{routeId:'RT-9',name:'Old Loop',status:'inactive',stops:[{stopId:'',order:1}]});
+  save(T.routes,{routeId:lock('old loop'),owner:'RT-9'});
+  const r=await auth(request(app).patch('/api/routes/RT-9')).send({status:'active'}).expect(200);
+  assert.equal(r.body.status,'active');assert.deepEqual(r.body.stops,[]);
+  await request(app).get('/api/routes/RT-9').expect(200);
+  await auth(request(app).post('/api/routes')).send({name:'old loop'}).expect(409);
 });
 test('stops CRUD, ordered route details and inactive stop filtering',async()=>{
   const a=(await auth(request(app).post('/api/stops')).send({name:'Gate A',lat:30,lng:31}).expect(201)).body;

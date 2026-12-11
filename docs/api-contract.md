@@ -13,6 +13,8 @@ Public list responses are arrays. Route detail replaces stop references with ful
 | POST /api/auth/logout | {} | Authenticated | 204 |
 | GET /api/routes | ?q= (max 50 characters) | Public | 200 active routes |
 | GET /api/routes/{id} | — | Public | 200 active route with active ordered stops |
+| GET /api/admin/routes | — | Admin | 200 active and inactive routes, including route IDs |
+| GET /api/admin/stops | — | Admin | 200 active and inactive stops, including stop IDs |
 | POST /api/routes | {name,description?} | Admin | 201 route |
 | PATCH /api/routes/{id} | Any of {name,description,status} | Admin | 200 route |
 | DELETE /api/routes/{id} | — | Admin | 204; marks inactive |
@@ -38,5 +40,29 @@ Ordered stops contain 1–30 distinct active stop IDs with distinct positive int
 | Create, update, deactivate routes/stops | No | No | Yes |
 | Assign ordered route stops | No | No | Yes |
 | Create admin accounts publicly | No | No | No |
+| Read timetables and next departures | No | Yes | Yes |
+| Read active announcements | Yes | Yes | Yes |
+| Create, edit, delete timetables, departures, announcements | No | No | Yes |
 
-Favorites and timetable permissions belong to their owners' services and are not implemented by this branch.
+Favorites permissions belong to Service 3.
+
+## Service 2: timetables, departures and announcements (Aya)
+
+Times are Africa/Cairo. Days are numbered 0 = Sunday to 6 = Saturday. Weekday timetables run Sunday–Thursday and weekend timetables Friday–Saturday. While a seasonal timetable is valid, it replaces the weekday and weekend timetables of its route.
+
+| Method and path | Body or query | Access | Success |
+| --- | --- | --- | --- |
+| GET /api/timetables | ?routeId= & date=YYYY-MM-DD (default today), or ?routeId= & view=all | Authenticated | 200 {route,date,dayOfWeek,timetables:[…,departures]} |
+| POST /api/timetables | {routeId,name,kind,effectiveFrom,effectiveTo} | Admin | 201 timetable |
+| PATCH /api/timetables/{id} | Any of {name,effectiveFrom,effectiveTo,status} | Admin | 200 timetable |
+| DELETE /api/timetables/{id} | — | Admin | 204; also deletes its departures |
+| POST /api/timetables/{id}/departures | {departures:[{stopId,time,dayOfWeek}]} (1–100) | Admin | 201 {created,departures} |
+| DELETE /api/departures/{id} | — | Admin | 204 |
+| GET /api/departures/next | ?stopId= & limit=1–10 (default 3) | Authenticated | 200 {stopId,stopName,now,departures:[{routeName,time,minutesAway}]} |
+| GET /api/announcements | ?routeId= & stopId= (optional) | Public | 200 active announcements |
+| GET /api/announcements/all | — | Admin | 200 all announcements |
+| POST /api/announcements | {type,message,routeId?,stopId?,startsAt?,endsAt} | Admin | 201 announcement |
+| PATCH /api/announcements/{id} | Any of the POST fields; routeId/stopId null = campus-wide | Admin | 200 announcement |
+| DELETE /api/announcements/{id} | — | Admin | 204 |
+
+Rules and errors: timetable names are 3–80 characters, and `kind` is weekday, weekend or seasonal. `effectiveTo` must be on or after `effectiveFrom` (400 INVALID_DATE_RANGE). `kind` and `routeId` cannot change after creation. Departure times are HH:MM. A departure's stop must be on the route (400 STOP_NOT_ON_ROUTE). Its day must fit the kind (400 DAY_NOT_IN_TIMETABLE). The same stop, day and time cannot appear twice in one timetable (409 DUPLICATE_DEPARTURE). Announcement types are delay, cancellation, detour and info. Messages are 5–300 characters after HTML is removed, `endsAt` must be after `startsAt`, and an announcement lasts at most `announcementMaxDays` (default 30, from Secrets Manager `cbt/config`). Unknown fields give 400 UNKNOWN_FIELD. A missing route, stop, timetable, departure or announcement gives 404.

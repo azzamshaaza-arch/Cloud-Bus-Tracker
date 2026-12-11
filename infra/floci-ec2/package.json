@@ -1,0 +1,6 @@
+{
+  "name": "cbt-log-shipper",
+  "private": true,
+  "description": "Ships the API log of an EC2 instance to CloudWatch Logs (Floci instances have no systemd for the CloudWatch agent)",
+  "dependencies": { "@aws-sdk/client-cloudwatch-logs": "^3.1186.0" }
+}
