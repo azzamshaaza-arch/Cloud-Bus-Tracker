@@ -35,7 +35,8 @@ db.send = async command => {
     const reasons=p.TransactItems.map(op=> {
       if (!op.Put) return { Code:'None' };
       const p=op.Put, old=table(p.TableName).get(key(p.TableName,p.Item));
-      const fail=p.ExpressionAttributeValues ? !old || (old.version !== undefined && old.version !== p.ExpressionAttributeValues[':v']) : !!old;
+      const v=p.ExpressionAttributeValues || {};
+      const fail=v[':me'] !== undefined ? !!old && old.owner !== v[':me'] : v[':v'] !== undefined ? !old || (old.version !== undefined && old.version !== v[':v']) : !!old;
       return { Code:fail?'ConditionalCheckFailed':'None' };
     });
     if (reasons.some(r=>r.Code!=='None')) { const e=new Error('transaction');e.name='TransactionCanceledException';e.CancellationReasons=reasons;throw e; }
@@ -150,6 +151,16 @@ test('legacy routes without version, nameLower or stops can be reactivated safel
   assert.deepEqual(changed.body.stops,[]);
   assert.equal((await request(app).get('/api/routes')).body[0].routeId,'legacy-route');
   assert.equal((await request(app).get('/api/routes/legacy-route').expect(200)).body.stops.length,0);
+});
+test('legacy route that already owns its name lock can be reactivated, but another route cannot take the name',async()=>{
+  const { createHash } = require('crypto');
+  const lock = n => 'name#' + createHash('sha256').update(n).digest('hex');
+  save(T.routes,{routeId:'RT-9',name:'Old Loop',status:'inactive',stops:[{stopId:'',order:1}]});
+  save(T.routes,{routeId:lock('old loop'),owner:'RT-9'});
+  const r=await auth(request(app).patch('/api/routes/RT-9')).send({status:'active'}).expect(200);
+  assert.equal(r.body.status,'active');assert.deepEqual(r.body.stops,[]);
+  await request(app).get('/api/routes/RT-9').expect(200);
+  await auth(request(app).post('/api/routes')).send({name:'old loop'}).expect(409);
 });
 test('stops CRUD, ordered route details and inactive stop filtering',async()=>{
   const a=(await auth(request(app).post('/api/stops')).send({name:'Gate A',lat:30,lng:31}).expect(201)).body;

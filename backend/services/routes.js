@@ -13,7 +13,7 @@ function normalizeRoute(route) {
     nameLower: name.toLowerCase(),
     description: typeof route.description === 'string' ? route.description : '',
     stops: Array.isArray(route.stops) ? route.stops.filter(stop =>
-      stop && typeof stop.stopId === 'string' && Number.isSafeInteger(stop.order) && stop.order > 0) : [],
+      stop && typeof stop.stopId === 'string' && stop.stopId && Number.isSafeInteger(stop.order) && stop.order > 0) : [],
     status: route.status === 'active' ? 'active' : 'inactive'
   };
 }
@@ -53,7 +53,9 @@ async function writeNamed(item, previous) {
     ConditionExpression: previous ? '#version = :v OR (attribute_not_exists(#version) AND attribute_exists(routeId))' : 'attribute_not_exists(routeId)',
     ...(previous ? { ExpressionAttributeNames: { '#version': 'version' }, ExpressionAttributeValues: { ':v': previous.version || 0 } } : {}) } }];
   if (!previous || previous.nameLower !== item.nameLower) {
-    operations.push({ Put: { TableName: T.routes, Item: { routeId: lockId(item.nameLower), owner: item.routeId }, ConditionExpression: 'attribute_not_exists(routeId)' } });
+    // A legacy route may already own its name lock (seed data) while missing nameLower; that is not a conflict.
+    operations.push({ Put: { TableName: T.routes, Item: { routeId: lockId(item.nameLower), owner: item.routeId },
+      ConditionExpression: 'attribute_not_exists(routeId) OR #owner = :me', ExpressionAttributeNames: { '#owner': 'owner' }, ExpressionAttributeValues: { ':me': item.routeId } } });
     if (previous?.nameLower) operations.push({ Delete: { TableName: T.routes, Key: { routeId: lockId(previous.nameLower) } } });
   }
   try { await db.send(new TransactWriteCommand({ TransactItems: operations })); }

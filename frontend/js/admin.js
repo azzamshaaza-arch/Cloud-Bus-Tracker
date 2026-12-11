@@ -66,7 +66,10 @@ function showOrder() {
 routeSelect.addEventListener('change', () => {
   const item = routes.find(r => r.routeId === routeSelect.value); routeForm.reset();
   if (item) { routeForm.elements.name.value=item.name; routeForm.elements.description.value=item.description || ''; }
-  document.getElementById('route-id').textContent = item ? `Route ID: ${item.routeId} · ${item.status}` : '';
+  const activeIds = new Set(stops.filter(s => s.status === 'active').map(s => s.stopId));
+  const liveStops = item && Array.isArray(item.stops) ? item.stops.filter(s => activeIds.has(s.stopId)).length : 0;
+  document.getElementById('route-id').textContent = item ? `Route ID: ${item.routeId} · ${item.status} · ${liveStops} active stop${liveStops === 1 ? '' : 's'}` +
+    (liveStops ? '' : '. Warning: riders will see no stops. Add stops below and click Save stop order.') : '';
   const toggle = document.getElementById('toggle-route');
   toggle.hidden = !item; toggle.textContent = item ? (item.status === 'active' ? 'Deactivate route' : 'Activate route') : '';
   toggle.className = item?.status === 'active' ? 'danger' : 'secondary';

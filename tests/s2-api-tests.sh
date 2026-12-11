@@ -41,13 +41,15 @@ req POST /api/auth/login "" "{\"email\":\"$STUDENT_EMAIL\",\"password\":\"$STUDE
 STUDENT=$(json_field token "$BODY"); check "student login" 200 "$STATUS"
 
 echo "== Normal cases"
-req GET "/api/timetables?routeId=RT-1"; check "timetables of route A today" 200 "$STATUS" "$BODY" '"timetables"'
-req GET "/api/timetables?routeId=RT-1&view=all"; check "all timetables of route A (admin view data)" 200 "$STATUS" "$BODY" 'TT-A-WKE'
-req GET "/api/timetables?routeId=RT-2"; check "route B today = exam timetable only (seasonal rule)" 200 "$STATUS" "$BODY" 'TT-B-EXAM'
+req GET "/api/timetables?routeId=RT-1"; check "timetables need a login -> 401" 401 "$STATUS"
+req GET "/api/departures/next?stopId=ST-1"; check "next departures need a login -> 401" 401 "$STATUS"
+req GET "/api/timetables?routeId=RT-1" "$STUDENT"; check "timetables of route A today" 200 "$STATUS" "$BODY" '"timetables"'
+req GET "/api/timetables?routeId=RT-1&view=all" "$STUDENT"; check "all timetables of route A (admin view data)" 200 "$STATUS" "$BODY" 'TT-A-WKE'
+req GET "/api/timetables?routeId=RT-2" "$STUDENT"; check "route B today = exam timetable only (seasonal rule)" 200 "$STATUS" "$BODY" 'TT-B-EXAM'
 [[ "$BODY" != *'TT-B-WKD'* ]] && { echo "PASS  route B weekday hidden by seasonal"; PASS=$((PASS+1)); } || { echo "FAIL  route B weekday still shown"; FAIL=$((FAIL+1)); }
-req GET "/api/timetables?routeId=RT-3&view=all"; check "expired timetable listed in admin view" 200 "$STATUS" "$BODY" 'TT-C-OLD'
-req GET "/api/timetables?routeId=RT-3"; [[ "$BODY" != *'TT-C-OLD'* ]] && { echo "PASS  expired timetable hidden from today's view"; PASS=$((PASS+1)); } || { echo "FAIL  expired timetable shown"; FAIL=$((FAIL+1)); }
-req GET "/api/departures/next?stopId=ST-1&limit=3"; check "next departures from Main Gate" 200 "$STATUS" "$BODY" '"departures"'
+req GET "/api/timetables?routeId=RT-3&view=all" "$STUDENT"; check "expired timetable listed in admin view" 200 "$STATUS" "$BODY" 'TT-C-OLD'
+req GET "/api/timetables?routeId=RT-3" "$STUDENT"; [[ "$BODY" != *'TT-C-OLD'* ]] && { echo "PASS  expired timetable hidden from today's view"; PASS=$((PASS+1)); } || { echo "FAIL  expired timetable shown"; FAIL=$((FAIL+1)); }
+req GET "/api/departures/next?stopId=ST-1&limit=3" "$STUDENT"; check "next departures from Main Gate" 200 "$STATUS" "$BODY" '"departures"'
 req GET "/api/announcements"; check "active announcements (seed delay)" 200 "$STATUS" "$BODY" 'AN-SEED-1'
 [[ "$BODY" != *'AN-SEED-OLD'* ]] && { echo "PASS  expired announcement not returned"; PASS=$((PASS+1)); } || { echo "FAIL  expired announcement returned"; FAIL=$((FAIL+1)); }
 
@@ -70,11 +72,11 @@ req DELETE "/api/announcements/$AN" "$ADMIN"; check "admin deletes announcement"
 
 echo "== Invalid input (security test 5, Service 2)"
 req GET "/api/timetables"; check "missing routeId -> 400" 400 "$STATUS" "$BODY" 'INVALID_ID'
-req GET "/api/timetables?routeId=RT-1&date=2026-02-30"; check "impossible date -> 400" 400 "$STATUS" "$BODY" 'INVALID_DATE'
-req GET "/api/timetables?routeId=RT-404"; check "unknown route -> 404" 404 "$STATUS"
-req GET "/api/departures/next?stopId=ST-1&limit=50"; check "limit 50 -> 400" 400 "$STATUS" "$BODY" 'INVALID_LIMIT'
-req GET "/api/departures/next?stopId=ST-404"; check "unknown stop -> 404" 404 "$STATUS"
-req GET "/api/departures/next?stopId=%27%20OR%201%3D1%20--"; check "injection-looking stopId -> 400" 400 "$STATUS"
+req GET "/api/timetables?routeId=RT-1&date=2026-02-30" "$STUDENT"; check "impossible date -> 400" 400 "$STATUS" "$BODY" 'INVALID_DATE'
+req GET "/api/timetables?routeId=RT-404" "$STUDENT"; check "unknown route -> 404" 404 "$STATUS"
+req GET "/api/departures/next?stopId=ST-1&limit=50" "$STUDENT"; check "limit 50 -> 400" 400 "$STATUS" "$BODY" 'INVALID_LIMIT'
+req GET "/api/departures/next?stopId=ST-404" "$STUDENT"; check "unknown stop -> 404" 404 "$STATUS"
+req GET "/api/departures/next?stopId=%27%20OR%201%3D1%20--" "$STUDENT"; check "injection-looking stopId -> 400" 400 "$STATUS"
 req POST "/api/timetables/TT-A-WKD/departures" "$ADMIN" '{"departures":[{"stopId":"ST-1","time":"25:99","dayOfWeek":1}]}'
 check "time 25:99 -> 400" 400 "$STATUS" "$BODY" 'INVALID_TIME'
 req POST "/api/timetables/TT-A-WKD/departures" "$ADMIN" '{"departures":[{"stopId":"ST-1","time":"10:00","dayOfWeek":5}]}'
