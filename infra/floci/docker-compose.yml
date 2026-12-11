@@ -10,6 +10,7 @@ services:
     container_name: floci
     ports:
       - "127.0.0.1:4566:4566"                  # only your own PC can reach Floci
+      - "127.0.0.1:8088:8088"                  # EC2 version: the load balancer cbt-alb (infra/floci-ec2)
     environment:
       FLOCI_HOSTNAME: floci
       FLOCI_STORAGE_MODE: persistent           # keep tables and functions after a restart
@@ -23,7 +24,7 @@ services:
       FLOCI_SERVICES_UI_STATUS_PATH: /api/healthz
     volumes:
       - floci-data:/app/data
-      - /var/run/docker.sock:/var/run/docker.sock   # lets Floci run Lambda functions
+      - /var/run/docker.sock:/var/run/docker.sock   # lets Floci run Lambda functions and EC2 instances
 
 volumes:
   floci-data:

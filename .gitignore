@@ -10,3 +10,4 @@ tests/results/
 
 # Real AWS deployment outputs (URLs of this account)
 infra/aws/outputs.ps1
+infra/floci-ec2/outputs.ps1
