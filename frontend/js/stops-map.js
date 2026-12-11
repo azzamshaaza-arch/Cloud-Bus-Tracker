@@ -7,7 +7,7 @@ window.showStopsMap = function(elementId, stops, drawLine = false) {
   element.replaceChildren();
   if (!window.L) { element.textContent = 'Map library unavailable. Stops are listed above.'; return null; }
   const map = L.map(elementId); element._map = map;
-  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap contributors' }).addTo(map);
+  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, referrerPolicy:'strict-origin-when-cross-origin', attribution:'© OpenStreetMap contributors' }).addTo(map);
   tiles.on('tileerror', () => { document.getElementById('map-message')?.replaceChildren(document.createTextNode('Map tiles unavailable. The stop list is still available.')); });
   const positions = points.map(s => [s.lat,s.lng]);
   points.forEach(s => { const label = document.createElement('span'); label.textContent = s.name; L.marker([s.lat,s.lng]).addTo(map).bindPopup(label); });
