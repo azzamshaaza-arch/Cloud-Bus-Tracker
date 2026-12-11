@@ -1,9 +1,10 @@
 const express = require('express');
 const cors = require('cors');
 const { sendError, errorHandler } = require('./middleware/errors');
-const { log } = require('./middleware/logger');
+const { log, requestLogger } = require('./middleware/logger');
 const app = express();
 app.disable('x-powered-by');
+app.use(requestLogger);   // Shaza: one log line per request (method, path, status, duration, user)
 app.use((req, res, next) => {
   req.log = log;
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',

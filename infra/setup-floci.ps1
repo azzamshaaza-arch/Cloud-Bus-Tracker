@@ -60,10 +60,24 @@ Pop-Location
 
 # 3. Lambda (zip + create or update code)
 Step "Lambda"
+# Shaza: build the zip in a clean folder with production packages only (no jsdom / supertest / test files):
+# smaller package, faster cold start, and no test code in the deployed function.
+$Build = Join-Path $env:TEMP "cbt-lambda-build"
+if (Test-Path $Build) { Remove-Item $Build -Recurse -Force }
+New-Item -ItemType Directory $Build | Out-Null
 Push-Location backend
+Copy-Item app.js, lambda.js, db.js, package.json, package-lock.json $Build
+Copy-Item middleware, routes, controllers, services $Build -Recurse
 if (Test-Path lambda.zip) { Remove-Item lambda.zip }
-tar -a -cf lambda.zip app.js lambda.js db.js middleware routes controllers services package.json package-lock.json node_modules
 Pop-Location
+Push-Location $Build
+npm ci --omit=dev --no-audit --no-fund --silent
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ci failed (internet needed the first time)" }
+tar -a -cf "$PWD\lambda.zip" app.js lambda.js db.js middleware routes controllers services package.json package-lock.json node_modules
+Pop-Location
+Move-Item (Join-Path $Build "lambda.zip") backend\lambda.zip -Force
+Remove-Item $Build -Recurse -Force
+Write-Host ("lambda.zip: {0:N1} MB (production packages only)" -f ((Get-Item backend\lambda.zip).Length / 1MB))
 aws lambda get-function --function-name cbt-api 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) {
   aws lambda create-function --function-name cbt-api --runtime nodejs24.x --handler lambda.handler `
@@ -107,6 +121,12 @@ aws cloudwatch put-metric-alarm --alarm-name cbt-failed-logins --namespace CBT -
 aws cloudwatch put-metric-alarm --alarm-name cbt-brute-force --namespace CBT --metric-name LoginLockouts `
   --statistic Sum --period 300 --evaluation-periods 1 --threshold 1 `
   --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching
+# Shaza: server errors from the per-request log lines (REQUEST with status >= 500)
+aws logs put-metric-filter --log-group-name /aws/lambda/cbt-api --filter-name ServerErrors --filter-pattern '{ $.event = "REQUEST" && $.status >= 500 }' `
+  --metric-transformations metricName=ServerErrors,metricNamespace=CBT,metricValue=1
+aws cloudwatch put-metric-alarm --alarm-name cbt-api-5xx --namespace CBT --metric-name ServerErrors `
+  --statistic Sum --period 300 --evaluation-periods 1 --threshold 5 `
+  --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching
 
 # 5. API Gateway HTTP API (reuse if it exists)
 Step "API Gateway"
@@ -130,6 +150,14 @@ foreach ($RouteKey in $RouteKeys) {
     aws apigatewayv2 create-route --api-id $API_ID --route-key $RouteKey --target "integrations/$INT_ID" | Out-Null
   }
 }
+# Shaza: API Gateway throttling. Whole API: 50 requests/s, bursts of 100.
+# Login is stricter (5/s, burst 10) on top of the app's own 5-failures lockout.
+$Throttle = Join-Path $env:TEMP "cbt-route-settings.json"
+[IO.File]::WriteAllText($Throttle, '{"POST /api/auth/login":{"ThrottlingBurstLimit":10,"ThrottlingRateLimit":5},"POST /api/auth/register":{"ThrottlingBurstLimit":10,"ThrottlingRateLimit":5}}')
+aws apigatewayv2 update-stage --api-id $API_ID --stage-name '$default' `
+  --default-route-settings "ThrottlingBurstLimit=100,ThrottlingRateLimit=50" --route-settings "file://$Throttle" | Out-Null
+Remove-Item $Throttle -ErrorAction SilentlyContinue
+aws apigatewayv2 get-stage --api-id $API_ID --stage-name '$default' --query "DefaultRouteSettings" --output table
 $API_URL = "http://$API_ID.execute-api.localhost.floci.io:4566"
 [IO.File]::WriteAllText("$PWD\infra\vars.ps1", "`$API_ID = `"$API_ID`"`n`$API_URL = `"$API_URL`"`n")
 Write-Host "API_URL = $API_URL"

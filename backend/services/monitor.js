@@ -37,7 +37,7 @@ async function auditForDay(day) {
     ExpressionAttributeValues: { ':d': day }
   });
   return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50)
-    .map(a => ({ timestamp: a.timestamp, userId: a.userId, action: a.action, resource: a.resource }));
+    .map(a => ({ timestamp: a.timestamp, userId: a.userId, action: a.action, resource: a.resource, ip: a.ip || '' }));
 }
 
 async function summary(now = new Date()) {

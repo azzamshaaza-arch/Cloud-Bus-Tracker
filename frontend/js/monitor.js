@@ -29,8 +29,8 @@
     e?.preventDefault();
     try {
       const d = await apiRequest('/api/admin/audit-logs?' + new URLSearchParams({ day: $('audit-day').value }));
-      if (!d.items.length) { empty($('mon-audit'), 4, 'No admin changes on this day.'); return; }
-      $('mon-audit').replaceChildren(...d.items.map(i => row(i.timestamp.slice(11, 19), i.userId, i.action, i.resource)));
+      if (!d.items.length) { empty($('mon-audit'), 5, 'No admin changes on this day.'); return; }
+      $('mon-audit').replaceChildren(...d.items.map(i => row(i.timestamp.slice(11, 19), i.userId, i.action, i.resource, i.ip || '')));
     } catch (err) { message.textContent = err.message; }
   }
 
