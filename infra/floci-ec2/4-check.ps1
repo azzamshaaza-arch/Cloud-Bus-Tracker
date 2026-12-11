@@ -6,7 +6,7 @@ $pass = 0; $fail = 0
 function Check($Name, $Ok) { if ($Ok) { $script:pass++; Write-Host "PASS  $Name" -ForegroundColor Green } else { $script:fail++; Write-Host "FAIL  $Name" -ForegroundColor Red } }
 function Code($Url, $Extra = @()) { return (curl.exe -s -o NUL -w "%{http_code}" --max-time 8 @Extra $Url) }
 
-Step "Load balancer and EC2 (Shehab)"
+Step "Load balancer and EC2 (Shaza)"
 $states = aws elbv2 describe-target-health --target-group-arn $TgArn --query "TargetHealthDescriptions[].TargetHealth.State" --output text
 Check "2 healthy EC2 targets behind the load balancer ($states)" (@(($states -split "\s+") | Where-Object { $_ -eq "healthy" }).Count -ge 2)
 aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names cbt-asg --query "AutoScalingGroups[0].Instances[].[InstanceId,AvailabilityZone,LifecycleState,HealthStatus]" --output table
