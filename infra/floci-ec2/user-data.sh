@@ -11,7 +11,7 @@ NODE=v22.12.0
 log() { echo "CBT-BOOT $(date -u +%H:%M:%S) $*"; }
 
 log "1/6 packages"
-dnf install -y -q git nginx tar xz shadow-utils util-linux procps-ng || log "dnf failed"
+dnf install -y -q git nginx tar xz shadow-utils util-linux procps-ng findutils || log "dnf failed"
 curl -fsSL "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" | tar -xJ -C /opt
 ln -sf "/opt/node-$NODE-linux-x64/bin/node" /usr/local/bin/node
 export PATH="/opt/node-$NODE-linux-x64/bin:$PATH"
@@ -47,7 +47,7 @@ cat > /usr/local/bin/cbt-api <<'SH'
 #!/bin/bash
 cd /opt/cbt/backend
 while true; do
-  runuser -u cbt -- env $(grep -v '^#' /etc/cbt.env | xargs) /usr/local/bin/node server.js >> /var/log/cbt/api.log 2>&1
+  runuser -u cbt -- bash -c 'set -a; . /etc/cbt.env; set +a; exec /usr/local/bin/node server.js' >> /var/log/cbt/api.log 2>&1
   echo "{\"level\":\"warn\",\"event\":\"API_RESTART\",\"timestamp\":\"$(date -u +%FT%TZ)\"}" >> /var/log/cbt/api.log
   sleep 2
 done
@@ -64,7 +64,7 @@ cat > /usr/local/bin/cbt-logs <<'SH'
 #!/bin/bash
 cd /opt/cbt/infra/floci-ec2
 while true; do
-  runuser -u cbt -- env $(grep -v '^#' /etc/cbt.env | xargs) /usr/local/bin/node log-shipper.js >> /var/log/cbt/shipper.log 2>&1
+  runuser -u cbt -- bash -c 'set -a; . /etc/cbt.env; set +a; exec /usr/local/bin/node log-shipper.js' >> /var/log/cbt/shipper.log 2>&1
   sleep 5
 done
 SH
