@@ -1,6 +1,11 @@
 // Shaza: admin-only security views.
 const service = require('../services/monitor');
+const routes = require('../services/routes');
+const stops = require('../services/stops');
 const v = require('../middleware/validate');
+
+exports.routes = async (req, res) => res.set('Cache-Control', 'no-store').json(await routes.listManaged());
+exports.stops = async (req, res) => res.set('Cache-Control', 'no-store').json(await stops.listManaged());
 
 exports.monitor = async (req, res) => {
   const data = await service.summary();

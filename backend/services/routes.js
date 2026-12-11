@@ -1,14 +1,38 @@
 const { randomUUID, createHash } = require('crypto');
-const { BatchGetCommand, TransactWriteCommand } = require('@aws-sdk/lib-dynamodb');
+const { BatchGetCommand, ScanCommand, TransactWriteCommand } = require('@aws-sdk/lib-dynamodb');
 const { db, T } = require('../db');
 const { ApiError } = require('../middleware/errors');
 const store = require('./store');
 const { getStopById } = require('./stops');
 const lockId = name => 'name#' + createHash('sha256').update(name.toLowerCase()).digest('hex');
-const searchRoutes = q => store.search(T.routes, q);
+function normalizeRoute(route) {
+  const name = typeof route.name === 'string' && route.name ? route.name : `Route ${route.routeId}`;
+  return {
+    ...route,
+    name,
+    nameLower: name.toLowerCase(),
+    description: typeof route.description === 'string' ? route.description : '',
+    stops: Array.isArray(route.stops) ? route.stops.filter(stop =>
+      stop && typeof stop.stopId === 'string' && Number.isSafeInteger(stop.order) && stop.order > 0) : [],
+    status: route.status === 'active' ? 'active' : 'inactive'
+  };
+}
+async function scanRoutes() {
+  const items = [];
+  let cursor;
+  do {
+    const result = await db.send(new ScanCommand({ TableName: T.routes, ConsistentRead: true, ExclusiveStartKey: cursor }));
+    items.push(...(result.Items || []).filter(item => item.name));
+    cursor = result.LastEvaluatedKey;
+  } while (cursor);
+  return items;
+}
+const searchRoutes = async q => (await store.search(T.routes, q)).map(normalizeRoute);
+const listManaged = async () => (await scanRoutes()).map(normalizeRoute).sort((a, b) => a.name.localeCompare(b.name));
 const getRouteById = id => store.get(T.routes, { routeId: id });
 async function detail(id) {
-  const route = await getRouteById(id);
+  const found = await getRouteById(id);
+  const route = found && normalizeRoute(found);
   if (!route || route.status !== 'active') throw new ApiError(404, 'NOT_FOUND', 'Route not found.');
   let keys = [...new Set(route.stops.map(s => s.stopId))].map(stopId => ({ stopId }));
   const stops = [];
@@ -30,7 +54,7 @@ async function writeNamed(item, previous) {
     ...(previous ? { ExpressionAttributeNames: { '#version': 'version' }, ExpressionAttributeValues: { ':v': previous.version || 0 } } : {}) } }];
   if (!previous || previous.nameLower !== item.nameLower) {
     operations.push({ Put: { TableName: T.routes, Item: { routeId: lockId(item.nameLower), owner: item.routeId }, ConditionExpression: 'attribute_not_exists(routeId)' } });
-    if (previous) operations.push({ Delete: { TableName: T.routes, Key: { routeId: lockId(previous.nameLower) } } });
+    if (previous?.nameLower) operations.push({ Delete: { TableName: T.routes, Key: { routeId: lockId(previous.nameLower) } } });
   }
   try { await db.send(new TransactWriteCommand({ TransactItems: operations })); }
   catch(e) {
@@ -47,19 +71,22 @@ async function create(data) {
 }
 async function ensureName(name, except) {
   // Includes inactive routes: deactivation does not release a name.
-  const { ScanCommand } = require('@aws-sdk/lib-dynamodb');
   let cursor;
   do {
-    const r = await db.send(new ScanCommand({ TableName: T.routes, FilterExpression: 'nameLower = :n', ExpressionAttributeValues: { ':n': name.toLowerCase() }, ExclusiveStartKey: cursor, ConsistentRead: true }));
-    if ((r.Items || []).some(x => x.routeId !== except)) throw new ApiError(409, 'ROUTE_CONFLICT', 'Route name already exists.');
-    cursor = r.LastEvaluatedKey;
+    const result = await db.send(new ScanCommand({ TableName: T.routes, ConsistentRead: true, ExclusiveStartKey: cursor }));
+    if ((result.Items || []).some(item => item.routeId !== except &&
+      item.name && (item.nameLower || item.name.toLowerCase()) === name.toLowerCase()))
+      throw new ApiError(409, 'ROUTE_CONFLICT', 'Route name already exists.');
+    cursor = result.LastEvaluatedKey;
   } while(cursor);
 }
 async function update(id, data) {
   const previous = await getRouteById(id);
   if (!previous) throw new ApiError(404, 'NOT_FOUND', 'Route not found.');
-  if (data.name) await ensureName(data.name, id);
-  return writeNamed({ ...previous, ...data, nameLower: (data.name || previous.name).toLowerCase(), version: (previous.version || 0) + 1 }, previous);
+  const normalized = normalizeRoute(previous);
+  const name = data.name || normalized.name;
+  if (data.name || data.status === 'active' || !previous.nameLower) await ensureName(name, id);
+  return writeNamed({ ...normalized, ...data, nameLower: name.toLowerCase(), version: (previous.version || 0) + 1 }, previous);
 }
 async function setStops(id, stops) {
   for (const ref of stops) {
@@ -68,4 +95,4 @@ async function setStops(id, stops) {
   }
   return update(id, { stops: [...stops].sort((a,b) => a.order-b.order) });
 }
-module.exports = { searchRoutes, getRouteById, detail, create, update, setStops };
+module.exports = { searchRoutes, listManaged, getRouteById, detail, create, update, setStops };

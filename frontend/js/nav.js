@@ -2,12 +2,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const nav = document.querySelector('nav');
   const link = (label, href) => { const a = document.createElement('a'); a.textContent = label; a.href = href; nav.append(a); };
   showAnnouncements(nav);
-  link('Campus Bus Tracker', 'index.html'); link('Routes','index.html'); link('Timetables','timetables.html');
+  link('Campus Bus Tracker', 'index.html'); link('Routes','index.html');
   if (!sessionStorage.getItem('token')) { link('Log in','login.html'); link('Register','register.html'); return; }
   try {
     const user = await apiRequest('/api/auth/me');
+    link('Timetables','timetables.html');
     link('My favorites','favorites.html');   // Shaza: Service 3, any logged-in user
-    if (user.role === 'admin') { link('Admin','admin.html'); link('Security','monitor.html'); }   // Shaza: security monitor
+    if (user.role === 'admin') { link('Admin','admin.html'); link('Logs','monitor.html'); }
     const name = document.createElement('span'); name.textContent = user.name; nav.append(name);
     const button = document.createElement('button'); button.textContent = 'Log out';
     button.addEventListener('click', async () => {

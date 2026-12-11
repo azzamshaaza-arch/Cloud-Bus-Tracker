@@ -1,4 +1,4 @@
-// Aya: next departures (public) and removing one departure (admin).
+// Aya: next departures (authenticated) and removing one departure (admin).
 const service = require('../services/departures');
 const { fail, isValidId, cairoParts } = require('../services/schedule-rules');
 const { getStopById } = require('../services/stops');

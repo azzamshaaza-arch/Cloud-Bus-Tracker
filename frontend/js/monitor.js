@@ -1,4 +1,4 @@
-// Shaza: Security monitor page (admins only).
+// Shaza: Logs page (admins only).
 //   GET /api/admin/monitor              -> alert banner, counters, failed logins by IP and by (masked) account
 //   GET /api/admin/audit-logs?day=      -> admin changes of one day
 // Everything from the API is shown with textContent (never innerHTML).
@@ -38,7 +38,7 @@
     if (!sessionStorage.getItem('token')) { location.assign('login.html'); return; }
     try {
       const user = await apiRequest('/api/auth/me');
-      if (user.role !== 'admin') throw new Error('Only administrators can see the security monitor.');
+      if (user.role !== 'admin') throw new Error('Only administrators can see logs.');
       message.textContent = ''; $('mon-content').hidden = false;
       $('audit-day').value = new Date().toISOString().slice(0, 10);
       $('audit-form').addEventListener('submit', showAudit);

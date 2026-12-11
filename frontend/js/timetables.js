@@ -74,6 +74,10 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    if (!sessionStorage.getItem('token')) { location.assign('login.html'); return; }
+    try { await apiRequest('/api/auth/me'); }
+    catch (err) { message.textContent = err.message; return; }
+    $('timetable-content').hidden = false;
     $('tt-date').value = today();
     $('tt-form').addEventListener('submit', showTimetable);
     $('next-stop').addEventListener('change', showNext);

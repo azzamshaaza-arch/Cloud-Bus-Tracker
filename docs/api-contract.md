@@ -13,6 +13,8 @@ Public list responses are arrays. Route detail replaces stop references with ful
 | POST /api/auth/logout | {} | Authenticated | 204 |
 | GET /api/routes | ?q= (max 50 characters) | Public | 200 active routes |
 | GET /api/routes/{id} | — | Public | 200 active route with active ordered stops |
+| GET /api/admin/routes | — | Admin | 200 active and inactive routes, including route IDs |
+| GET /api/admin/stops | — | Admin | 200 active and inactive stops, including stop IDs |
 | POST /api/routes | {name,description?} | Admin | 201 route |
 | PATCH /api/routes/{id} | Any of {name,description,status} | Admin | 200 route |
 | DELETE /api/routes/{id} | — | Admin | 204; marks inactive |
@@ -38,7 +40,8 @@ Ordered stops contain 1–30 distinct active stop IDs with distinct positive int
 | Create, update, deactivate routes/stops | No | No | Yes |
 | Assign ordered route stops | No | No | Yes |
 | Create admin accounts publicly | No | No | No |
-| Read timetables, next departures, active announcements | Yes | Yes | Yes |
+| Read timetables and next departures | No | Yes | Yes |
+| Read active announcements | Yes | Yes | Yes |
 | Create, edit, delete timetables, departures, announcements | No | No | Yes |
 
 Favorites permissions belong to Service 3.
@@ -49,13 +52,13 @@ Times are Africa/Cairo. Days are numbered 0 = Sunday to 6 = Saturday. Weekday ti
 
 | Method and path | Body or query | Access | Success |
 | --- | --- | --- | --- |
-| GET /api/timetables | ?routeId= & date=YYYY-MM-DD (default today), or ?routeId= & view=all | Public | 200 {route,date,dayOfWeek,timetables:[…,departures]} |
+| GET /api/timetables | ?routeId= & date=YYYY-MM-DD (default today), or ?routeId= & view=all | Authenticated | 200 {route,date,dayOfWeek,timetables:[…,departures]} |
 | POST /api/timetables | {routeId,name,kind,effectiveFrom,effectiveTo} | Admin | 201 timetable |
 | PATCH /api/timetables/{id} | Any of {name,effectiveFrom,effectiveTo,status} | Admin | 200 timetable |
 | DELETE /api/timetables/{id} | — | Admin | 204; also deletes its departures |
 | POST /api/timetables/{id}/departures | {departures:[{stopId,time,dayOfWeek}]} (1–100) | Admin | 201 {created,departures} |
 | DELETE /api/departures/{id} | — | Admin | 204 |
-| GET /api/departures/next | ?stopId= & limit=1–10 (default 3) | Public | 200 {stopId,stopName,now,departures:[{routeName,time,minutesAway}]} |
+| GET /api/departures/next | ?stopId= & limit=1–10 (default 3) | Authenticated | 200 {stopId,stopName,now,departures:[{routeName,time,minutesAway}]} |
 | GET /api/announcements | ?routeId= & stopId= (optional) | Public | 200 active announcements |
 | GET /api/announcements/all | — | Admin | 200 all announcements |
 | POST /api/announcements | {type,message,routeId?,stopId?,startsAt?,endsAt} | Admin | 201 announcement |

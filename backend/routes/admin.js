@@ -3,6 +3,8 @@ const router = require('express').Router();
 const c = require('../controllers/admin');
 const { requireAuth, requireRole } = require('../middleware/auth');
 router.use(requireAuth, requireRole('admin'));
+router.get('/routes', c.routes);
+router.get('/stops', c.stops);
 router.get('/monitor', c.monitor);
 router.get('/audit-logs', c.auditLogs);
 module.exports = router;

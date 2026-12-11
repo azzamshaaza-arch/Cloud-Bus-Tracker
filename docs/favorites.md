@@ -65,9 +65,9 @@ aws logs filter-log-events --log-group-name /aws/lambda/cbt-api --filter-pattern
 
 ---
 
-# Security Monitor (Shaza)
+# Logs (Shaza)
 
-Admin-only page `monitor.html` (nav link **Security**) and API:
+Admin-only page `monitor.html` (nav link **Logs**) and API:
 
 | Method and path | Result | Errors |
 |---|---|---|

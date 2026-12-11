@@ -14,7 +14,12 @@ function id(req) { v.assert(v.checkId(req.params.id)); return req.params.id; }
 exports.list = async (req,res) => res.json(await service.searchRoutes(v.query(req)));
 exports.detail = async (req,res) => res.json(await service.detail(id(req)));
 exports.create = async (req,res) => { const item = await service.create(fields(req)); await audit(req, 'ROUTE_CREATED', item.routeId); res.status(201).json(item); };
-exports.update = async (req,res) => { const item = await service.update(id(req), fields(req,true)); await audit(req, 'ROUTE_UPDATED', item.routeId); res.json(item); };
+exports.update = async (req,res) => {
+  const data = fields(req,true), item = await service.update(id(req), data);
+  const event = data.status === 'active' ? 'ROUTE_ACTIVATED' : data.status === 'inactive' ? 'ROUTE_DEACTIVATED' : 'ROUTE_UPDATED';
+  await audit(req, event, item.routeId);
+  res.json(item);
+};
 exports.remove = async (req,res) => { const routeId = id(req); await service.update(routeId, { status:'inactive' }); await audit(req,'ROUTE_DEACTIVATED',routeId); res.status(204).end(); };
 exports.setStops = async (req,res) => {
   const routeId = id(req), b = v.body(req), stops = b.stops;
