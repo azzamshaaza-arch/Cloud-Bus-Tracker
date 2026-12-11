@@ -8,18 +8,18 @@ set -uo pipefail
 exec >> /var/log/cbt-boot.log 2>&1
 REPO_URL="__REPO_URL__"; BRANCH="__BRANCH__"; REGION="__REGION__"; WEB_ORIGIN="__WEB_ORIGIN__"; LOG_GROUP="__LOG_GROUP__"
 NODE=v22.12.0
-log() { echo "CBT-BOOT $(date -u +%H:%M:%S) $*"; }
+log() { echo "CBT-BOOT $(date -u +%H:%M:%S) $*"; }; retry() { for n in 1 2 3 4 5; do "$@" && return 0; log "retry $n: $1 failed"; sleep 10; done; return 1; }
 
 log "1/6 packages"
-dnf install -y -q git nginx tar xz shadow-utils util-linux procps-ng findutils || log "dnf failed"
-curl -fsSL "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" | tar -xJ -C /opt
+retry dnf install -y -q git nginx tar xz shadow-utils util-linux procps-ng findutils || log "dnf failed"
+retry bash -c "curl -fsSL https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz | tar -xJ -C /opt"
 ln -sf "/opt/node-$NODE-linux-x64/bin/node" /usr/local/bin/node
 export PATH="/opt/node-$NODE-linux-x64/bin:$PATH"
 
 log "2/6 app code ($BRANCH), production packages only, system user without a shell"
 useradd --system --create-home --shell /sbin/nologin cbt || true
-rm -rf /opt/cbt && git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" /opt/cbt
-cd /opt/cbt/backend && npm ci --omit=dev --no-audit --no-fund
+retry bash -c "rm -rf /opt/cbt && git clone -q --depth 1 --branch $BRANCH $REPO_URL /opt/cbt"
+cd /opt/cbt/backend && retry npm ci --omit=dev --no-audit --no-fund
 cd /opt/cbt/infra/floci-ec2 && npm install --omit=dev --no-audit --no-fund >/dev/null
 mkdir -p /var/log/cbt
 chown -R cbt:cbt /opt/cbt /var/log/cbt
