@@ -96,6 +96,17 @@ aws logs put-retention-policy --log-group-name /aws/lambda/cbt-api --retention-i
 aws cloudwatch put-metric-alarm --alarm-name cbt-api-errors --namespace AWS/Lambda --metric-name Errors `
   --dimensions Name=FunctionName,Value=cbt-api --statistic Sum --period 60 --evaluation-periods 1 --threshold 1 `
   --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching
+# Shaza: security metrics from the app's JSON log lines + alarms (brute-force detection)
+aws logs put-metric-filter --log-group-name /aws/lambda/cbt-api --filter-name FailedLogins --filter-pattern '"LOGIN_FAILED"' `
+  --metric-transformations metricName=FailedLogins,metricNamespace=CBT,metricValue=1
+aws logs put-metric-filter --log-group-name /aws/lambda/cbt-api --filter-name LoginLockouts --filter-pattern '"RATE_LIMITED"' `
+  --metric-transformations metricName=LoginLockouts,metricNamespace=CBT,metricValue=1
+aws cloudwatch put-metric-alarm --alarm-name cbt-failed-logins --namespace CBT --metric-name FailedLogins `
+  --statistic Sum --period 300 --evaluation-periods 1 --threshold 5 `
+  --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching
+aws cloudwatch put-metric-alarm --alarm-name cbt-brute-force --namespace CBT --metric-name LoginLockouts `
+  --statistic Sum --period 300 --evaluation-periods 1 --threshold 1 `
+  --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching
 
 # 5. API Gateway HTTP API (reuse if it exists)
 Step "API Gateway"
