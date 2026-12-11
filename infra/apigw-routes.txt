@@ -25,3 +25,7 @@ GET /api/announcements/all
 POST /api/announcements
 PATCH /api/announcements/{id}
 DELETE /api/announcements/{id}
+GET /api/favorites
+POST /api/favorites
+DELETE /api/favorites/{stopId}
+GET /api/favorites/search
