@@ -33,3 +33,8 @@ button.secondary { background:#e8eff1; color:#17333c; } button.danger { backgrou
 .days label { display:flex; gap:.3rem; align-items:center; font-weight:400; } .days input { padding:0; }
 button.small { padding:.25rem .6rem; font-size:.9rem; } .status { min-height:1.4em; color:#0c5a50; } .status.error { color:#9f3441; }
 @media(max-width:800px) { .grid-2 { grid-template-columns:1fr; } }
+/* Shaza: Service 3 (favorites page) */
+.fav-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:1.2rem; margin:1.2rem 0; }
+.fav-grid > section { margin:0; } .fav-card h2 { font-size:1.2rem; margin-top:0; display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+#fav-results li { align-items:center; } #fav-notices { display:grid; gap:.5rem; }
+.save-stop { margin-left:.6rem; }

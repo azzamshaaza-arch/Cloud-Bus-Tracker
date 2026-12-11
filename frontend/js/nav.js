@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!sessionStorage.getItem('token')) { link('Log in','login.html'); link('Register','register.html'); return; }
   try {
     const user = await apiRequest('/api/auth/me');
+    link('My favorites','favorites.html');   // Shaza: Service 3, any logged-in user
     if (user.role === 'admin') link('Admin','admin.html');
     const name = document.createElement('span'); name.textContent = user.name; nav.append(name);
     const button = document.createElement('button'); button.textContent = 'Log out';
