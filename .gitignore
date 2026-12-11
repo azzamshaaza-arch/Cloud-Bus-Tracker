@@ -7,3 +7,6 @@ backups/
 out.json
 .DS_Store
 tests/results/
+
+# Real AWS deployment outputs (URLs of this account)
+infra/aws/outputs.ps1

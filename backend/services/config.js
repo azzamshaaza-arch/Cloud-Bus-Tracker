@@ -14,9 +14,8 @@ function getConfig() {
 async function load() {
   if (!process.env.CONFIG_SECRET) return DEFAULTS;
   try {
-    const client = new SecretsManagerClient({ region: process.env.AWS_REGION || 'us-east-1',
-      // Floci serves every service on one endpoint, the same one DynamoDB uses.
-      ...(process.env.DYNAMODB_ENDPOINT ? { endpoint: process.env.DYNAMODB_ENDPOINT } : {}) });
+    // Floci serves every service on one endpoint, the same one DynamoDB uses; real AWS uses none.
+    const client = new SecretsManagerClient(require('../db').awsClientOptions());
     const out = await client.send(new GetSecretValueCommand({ SecretId: process.env.CONFIG_SECRET }));
     const values = JSON.parse(out.SecretString);
     // Only take the settings we know; other keys in the secret (e.g. SESSION_SECRET) are ignored, never logged.

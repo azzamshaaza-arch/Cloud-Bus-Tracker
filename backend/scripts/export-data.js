@@ -7,8 +7,7 @@ const { DynamoDBClient, ScanCommand } = require('@aws-sdk/client-dynamodb');
 const { T } = require('../db');
 
 // The low-level client keeps the typed format ({"S": ...}) so import can write items back unchanged.
-const client = new DynamoDBClient({ region: process.env.AWS_REGION || 'us-east-1',
-  ...(process.env.DYNAMODB_ENDPOINT ? { endpoint: process.env.DYNAMODB_ENDPOINT } : {}) });
+const client = new DynamoDBClient(require('../db').awsClientOptions());
 const dir = path.resolve(__dirname, '../../backups');
 const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
 

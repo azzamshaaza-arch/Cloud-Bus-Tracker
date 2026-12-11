@@ -2,11 +2,10 @@ const { QueryCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
 const { randomUUID } = require('crypto');
 const { db, T } = require('../db');
 const { ApiError } = require('./errors');
+const { clientIp } = require('./clientIp');
 function subjects(req, email) {
-  // serverless-http supplies the original gateway event. Do not trust X-Forwarded-For.
-  const context = req.apiGateway?.event?.requestContext;
-  const ip = context?.http?.sourceIp || context?.identity?.sourceIp || req.socket.remoteAddress || 'unknown';
-  return ['ip#' + ip, 'email#' + email];
+  // Real client IP (API Gateway, or our own Nginx on EC2). Never X-Forwarded-For.
+  return ['ip#' + clientIp(req), 'email#' + email];
 }
 async function check(req, email) {
   const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();

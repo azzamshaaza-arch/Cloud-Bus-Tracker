@@ -1,9 +1,12 @@
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, QueryCommand, ScanCommand, BatchGetCommand, BatchWriteCommand } = require('@aws-sdk/lib-dynamodb');
-const db = DynamoDBDocumentClient.from(new DynamoDBClient({
-  region: process.env.AWS_REGION || 'us-east-1',
-  ...(process.env.DYNAMODB_ENDPOINT ? { endpoint: process.env.DYNAMODB_ENDPOINT } : {})
-}), { marshallOptions: { removeUndefinedValues: true } });
+// Floci on your PC: DYNAMODB_ENDPOINT=http://localhost:4566. Real AWS (EC2, or the infra/aws scripts):
+// unset, or 'none' (PowerShell cannot set an empty variable, and 'none' stops .env from pointing at Floci).
+function awsClientOptions() {
+  const endpoint = process.env.DYNAMODB_ENDPOINT;
+  return { region: process.env.AWS_REGION || 'us-east-1', ...(endpoint && endpoint !== 'none' ? { endpoint } : {}) };
+}
+const db = DynamoDBDocumentClient.from(new DynamoDBClient(awsClientOptions()), { marshallOptions: { removeUndefinedValues: true } });
 const T = Object.fromEntries(['users', 'sessions', 'loginAttempts', 'routes', 'stops', 'auditLog',
   'timetables', 'departures', 'announcements', 'favorites'].map(key =>
   [key, process.env[`TABLE_${key.replace(/[A-Z]/g, c => '_' + c).toUpperCase()}`] || 'Cbt' + key[0].toUpperCase() + key.slice(1)]));
@@ -50,4 +53,4 @@ async function batchWriteAll(table, requests) {
     }
   }
 }
-module.exports = { db, T, queryAll, scanAll, batchGetByIds, batchWriteAll };
+module.exports = { db, T, awsClientOptions, queryAll, scanAll, batchGetByIds, batchWriteAll };

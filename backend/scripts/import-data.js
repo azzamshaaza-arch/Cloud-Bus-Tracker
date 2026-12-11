@@ -5,8 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { DynamoDBClient, BatchWriteItemCommand } = require('@aws-sdk/client-dynamodb');
 
-const client = new DynamoDBClient({ region: process.env.AWS_REGION || 'us-east-1',
-  ...(process.env.DYNAMODB_ENDPOINT ? { endpoint: process.env.DYNAMODB_ENDPOINT } : {}) });
+const client = new DynamoDBClient(require('../db').awsClientOptions());
 
 (async () => {
   const file = process.argv[2];
